@@ -147,7 +147,82 @@
             overflow-wrap: anywhere;
         }
 
+        .whois-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .whois-tabs[hidden] {
+            display: none;
+        }
+
+        /* Each tab is one pill split in two: the name selects, the × closes. */
+        .whois-tab {
+            display: inline-flex;
+        }
+
+        .whois-tab .chip {
+            padding: 0.3rem 0.35rem 0.3rem 0.75rem;
+            border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+        }
+
+        /* The marker keeps its width when empty, so pills do not shift as lookups start and finish. */
+        .whois-tab-marker {
+            display: inline-block;
+            width: 1ch;
+            text-align: left;
+        }
+
+        .whois-tab-close {
+            margin-left: -1px;
+            padding: 0 0.65rem 0 0.55rem;
+            font-size: 1rem;
+            line-height: 1;
+            color: var(--muted);
+            background: var(--surface-alt);
+            border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+        }
+
+        .whois-tab button:focus-visible {
+            position: relative;
+            z-index: 1;
+        }
+
+        .whois-tab-idle .chip,
+        .whois-tab-idle .whois-tab-close {
+            color: var(--muted);
+            background: var(--surface);
+            border-style: dashed;
+        }
+
+        .whois-tab-failed .chip {
+            color: var(--err-ink);
+        }
+
+        .whois-tab-selected .chip,
+        .whois-tab-selected .whois-tab-close {
+            color: #fff;
+            background: var(--primary);
+            border-color: var(--primary);
+        }
+
+        .whois-tab-selected .whois-tab-close {
+            border-left-color: rgba(255, 255, 255, 0.45);
+        }
+
+        .whois-tab-close:hover {
+            color: var(--err-ink);
+            background: var(--err-bg);
+        }
+
         @media (max-width: 640px) {
+            .whois-tab .chip,
+            .whois-tab-close {
+                min-height: 2.25rem;
+            }
+
             .whois-fact {
                 grid-template-columns: minmax(0, 1fr);
                 row-gap: 0.1rem;
@@ -173,6 +248,7 @@
     </div>
 
     <main>
+        <div id="tabs" class="whois-tabs" role="tablist" aria-label="Open domains" hidden></div>
         <div id="result"></div>
     </main>
 
@@ -191,6 +267,7 @@
         const SERVERS_KEY = 'whois-lookup-servers';
         const SERVERS_URL = 'https://data.iana.org/rdap/dns.json';
         const SERVERS_MAX_AGE_MS = 86400000;
+        const MAX_TABS = 10;
         const MAX_URL_LENGTH = 1500;
         const REQUEST_TIMEOUT_MS = 10000;
         const EXPIRY_WARNING_DAYS = 30;
@@ -198,12 +275,17 @@
         const els = {
             domain: document.getElementById('domain'),
             lookup: document.getElementById('lookup'),
+            tabs: document.getElementById('tabs'),
             result: document.getElementById('result'),
             status: document.getElementById('status')
         };
 
-        // The name of the record on screen, used by Share URL.
-        let shownName = null;
+        // The open domains in tab order, each with its lookup status and result; `active` names the selected one.
+        const state = {
+            tabs: [],
+            active: null,
+            view: 'single'
+        };
 
         // ---- Status ----------------------------------------------------------
         let statusTimer = null;
@@ -236,7 +318,32 @@
 
         // ---- URL state -------------------------------------------------------
         function buildQuery() {
-            return shownName ? 'domains=' + shownName : '';
+            if (!state.tabs.length) return '';
+            const params = new URLSearchParams();
+            params.set('domains', state.tabs.map(tab => tab.name).join(','));
+            if (state.view === 'compare') params.set('view', 'compare');
+            else if (state.active) params.set('active', state.active);
+            // Hostnames never contain commas, so the list can show them literally.
+            return params.toString().replace(/%2C/g, ',');
+        }
+
+        // Validated tabs from untrusted values: bad names and duplicates dropped, cut at MAX_TABS,
+        // `active` one of the domains (else the first). Null when no valid name is left.
+        function validState(domainsText, active, view) {
+            const domains = parseInputList(domainsText).slice(0, MAX_TABS);
+            if (!domains.length) return null;
+            const selected = cleanInput(active);
+            return {
+                domains: domains,
+                active: domains.includes(selected) ? selected : domains[0],
+                view: view === 'compare' && domains.length >= 2 ? 'compare' : 'single'
+            };
+        }
+
+        function readQuery(search) {
+            const params = new URLSearchParams(search);
+            if (!params.has('domains')) return null;
+            return validState(params.get('domains'), params.get('active'), params.get('view'));
         }
 
         function shareURL() {
@@ -257,10 +364,34 @@
         }
 
         // ---- Persistence -----------------------------------------------------
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                    domains: state.tabs.map(tab => tab.name),
+                    active: state.active,
+                    view: state.view
+                }));
+            } catch (e) { /* private browsing, quota — not worth reporting */ }
+        }
+
+        function readStoredState() {
+            try {
+                const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
+                if (stored && Array.isArray(stored.domains)) {
+                    const names = stored.domains.filter(name => typeof name === 'string');
+                    return validState(names.join(','), stored.active, stored.view);
+                }
+            } catch (e) { /* junk in storage counts as no saved state */ }
+            return null;
+        }
+
         function clearAll() {
+            // Emptying the list also discards any lookup still in flight (see fetchTab).
+            state.tabs = [];
+            state.active = null;
+            state.view = 'single';
             els.domain.value = '';
-            els.result.textContent = '';
-            shownName = null;
+            render();
             try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
             history.replaceState({}, '', location.pathname);
             showStatus('Cleared', 'success');
@@ -291,6 +422,16 @@
             // An all-digit last label means an IP address, not a domain.
             if (/^\d+$/.test(labels[labels.length - 1])) return null;
             return hostname;
+        }
+
+        // Several domains separated by whitespace, commas or semicolons, cleaned, without duplicates.
+        function parseInputList(raw) {
+            const names = [];
+            (typeof raw === 'string' ? raw : '').split(/[\s,;]+/).forEach(part => {
+                const name = cleanInput(part);
+                if (name && !names.includes(name)) names.push(name);
+            });
+            return names;
         }
 
         // ---- Requests --------------------------------------------------------
@@ -422,13 +563,18 @@
             return asked === ldhName || asked.endsWith('.' + ldhName) ? ldhName : name;
         }
 
-        // Asks the registry for `asked`, dropping leading labels until a registered domain answers.
-        async function lookupDomain(asked) {
-            const result = {
-                asked: asked, name: asked, state: 'error', message: null, note: null,
+        // An 'error' LookupResult for `asked`; lookupDomain fills it in as it learns more.
+        function failedResult(asked, message) {
+            return {
+                asked: asked, name: asked, state: 'error', message: message, note: null,
                 registry: null, registryHost: null,
                 registrar: null, registrarHost: null, registrarNote: null
             };
+        }
+
+        // Asks the registry for `asked`, dropping leading labels until a registered domain answers.
+        async function lookupDomain(asked) {
+            const result = failedResult(asked, null);
 
             let servers;
             try {
@@ -941,25 +1087,219 @@
             if (result.registrar) els.result.appendChild(rawSection('Raw registrar record', result.registrar));
         }
 
+        // The selected tab's lookup, or nothing when no tab is open.
+        function renderActive() {
+            els.result.textContent = '';
+            const tab = findTab(state.active);
+            if (!tab) return;
+            if (tab.status === 'loading') {
+                els.result.appendChild(textElement('p', 'whois-message', 'Looking up ' + tab.name + '…'));
+            } else if (tab.result) {
+                renderResult(tab.result);
+            }
+        }
+
+        const TAB_STATES = {
+            idle: { marker: '', title: 'Not looked up yet' },
+            loading: { marker: '…', title: 'Looking up…' },
+            failed: { marker: '!', title: 'Lookup failed' },
+            done: { marker: '', title: '' }
+        };
+
+        function tabState(tab) {
+            if (tab.status === 'done' && tab.result && tab.result.state === 'error') return 'failed';
+            return tab.status;
+        }
+
+        function tabButtons() {
+            return Array.from(els.tabs.querySelectorAll('[role="tab"]'));
+        }
+
+        // Focuses the tab at `index`, or the last one when fewer are left; the input when none are.
+        function focusTabAt(index) {
+            const buttons = tabButtons();
+            if (buttons.length) buttons[Math.min(index, buttons.length - 1)].focus();
+            else els.domain.focus();
+        }
+
+        function renderTabs() {
+            // Rebuilding the row would drop keyboard focus, so note which control had it.
+            const wrappers = Array.from(els.tabs.children);
+            const focusIndex = wrappers.findIndex(wrapper => wrapper.contains(document.activeElement));
+            const focusClose = focusIndex >= 0 && document.activeElement.classList.contains('whois-tab-close');
+
+            els.tabs.textContent = '';
+            els.tabs.hidden = !state.tabs.length;
+            state.tabs.forEach(tab => {
+                const selected = tab.name === state.active;
+                const look = tabState(tab);
+                const wrapper = document.createElement('div');
+                wrapper.className = 'whois-tab whois-tab-' + look + (selected ? ' whois-tab-selected' : '');
+
+                const button = textElement('button', 'chip', tab.name);
+                button.appendChild(textElement('span', 'whois-tab-marker', TAB_STATES[look].marker));
+                button.setAttribute('role', 'tab');
+                button.setAttribute('aria-selected', String(selected));
+                if (TAB_STATES[look].title) button.title = TAB_STATES[look].title;
+                button.addEventListener('click', () => selectTab(tab.name));
+
+                const close = textElement('button', 'whois-tab-close', '×');
+                close.setAttribute('aria-label', 'Close ' + tab.name);
+                close.addEventListener('click', () => {
+                    const index = state.tabs.indexOf(tab);
+                    closeTab(tab.name);
+                    focusTabAt(index);
+                });
+
+                wrapper.appendChild(button);
+                wrapper.appendChild(close);
+                els.tabs.appendChild(wrapper);
+            });
+
+            if (focusIndex >= 0 && els.tabs.children.length) {
+                const wrapper = els.tabs.children[Math.min(focusIndex, els.tabs.children.length - 1)];
+                wrapper.children[focusClose ? 1 : 0].focus();
+            }
+        }
+
+        function render() {
+            renderTabs();
+            renderActive();
+        }
+
+        // ---- Tabs ------------------------------------------------------------
+        function findTab(name) {
+            return state.tabs.find(tab => tab.name === name) || null;
+        }
+
+        // Adds a tab for each name not already open, up to MAX_TABS, then selects and fetches the last one.
+        function openDomains(names) {
+            let target = null;
+            let refused = false;
+            names.forEach(name => {
+                if (!findTab(name)) {
+                    if (state.tabs.length >= MAX_TABS) {
+                        refused = true;
+                        return;
+                    }
+                    state.tabs.push({ name: name, status: 'idle', result: null });
+                }
+                target = name;
+            });
+            if (refused) showStatus(MAX_TABS + ' domains open — close one to add another', 'warning');
+            if (!target) return;
+            selectTab(target);
+            fetchTab(target, true);
+        }
+
+        function selectTab(name) {
+            if (!findTab(name)) return;
+            state.active = name;
+            state.view = 'single';
+            els.domain.value = name;
+            saveState();
+            render();
+            fetchTab(name);
+        }
+
+        function closeTab(name) {
+            const index = state.tabs.findIndex(tab => tab.name === name);
+            if (index < 0) return;
+            state.tabs.splice(index, 1);
+            if (state.active === name) {
+                const neighbour = state.tabs[index] || state.tabs[index - 1];
+                if (neighbour) {
+                    selectTab(neighbour.name);
+                    return;
+                }
+                state.active = null;
+                els.domain.value = '';
+            }
+            saveState();
+            render();
+        }
+
+        // Looks the tab up unless it already has a result (`force` looks it up again) or is loading.
+        async function fetchTab(name, force) {
+            const tab = findTab(name);
+            if (!tab || tab.status === 'loading' || (tab.status === 'done' && !force)) return;
+            tab.status = 'loading';
+            renderTabChange(tab);
+            let result;
+            try {
+                result = await lookupDomain(tab.name);
+            } catch (e) {
+                result = failedResult(tab.name, 'The lookup could not be completed — try again');
+            }
+            // Closed or cleared while the lookup ran: nobody wants this result.
+            if (!state.tabs.includes(tab)) return;
+            storeResult(tab, result);
+        }
+
+        // Stores a finished lookup. The screen changes only when it lands in the selected tab.
+        function storeResult(tab, result) {
+            let target = tab;
+            if (result.name !== tab.name) {
+                const existing = findTab(result.name);
+                if (existing) {
+                    // The registered domain is already open in its own tab: keep that one.
+                    state.tabs.splice(state.tabs.indexOf(tab), 1);
+                    target = existing;
+                }
+                if (state.active === tab.name) {
+                    state.active = result.name;
+                    els.domain.value = result.name;
+                }
+                tab.name = result.name;
+                saveState();
+            }
+            // An existing tab that is loading will store its own result.
+            if (target === tab || target.status !== 'loading') {
+                target.status = 'done';
+                target.result = result;
+            }
+            renderTabChange(target);
+        }
+
+        // Redraws the row, and the result area too when `tab` is the selected one.
+        function renderTabChange(tab) {
+            renderTabs();
+            if (state.active === tab.name) renderActive();
+        }
+
         // ---- The tool itself -------------------------------------------------
-        async function run() {
-            if (els.lookup.disabled) return;
-            const name = cleanInput(els.domain.value);
-            if (!name) {
+        function run() {
+            const names = parseInputList(els.domain.value);
+            if (!names.length) {
                 showStatus('Enter a domain such as example.com', 'error');
                 return;
             }
             clearStatus();
-            els.lookup.disabled = true;
-            els.result.textContent = '';
-            els.result.appendChild(textElement('p', 'whois-message', 'Looking up ' + name + '…'));
-            try {
-                const result = await lookupDomain(name);
-                shownName = result.state === 'ok' ? result.name : result.asked;
-                renderResult(result);
-            } finally {
-                els.lookup.disabled = false;
+            openDomains(names);
+        }
+
+        // Precedence: URL, then localStorage, then an empty page. Only the selected tab is fetched.
+        function restoreTabs() {
+            const fromUrl = readQuery(location.search);
+            const restored = fromUrl || readStoredState();
+            if (!restored) {
+                els.domain.focus();
+                return;
             }
+            state.tabs = restored.domains.map(name => ({ name: name, status: 'idle', result: null }));
+            selectTab(restored.active);
+            if (fromUrl) showStatus('Loaded from URL', 'info');
+        }
+
+        // Moves focus between tabs with the Left and Right arrow keys, wrapping at the ends.
+        function moveTabFocus(event) {
+            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+            const buttons = tabButtons();
+            const index = buttons.indexOf(document.activeElement);
+            if (index < 0) return;
+            event.preventDefault();
+            const step = event.key === 'ArrowRight' ? 1 : -1;
+            buttons[(index + step + buttons.length) % buttons.length].focus();
         }
 
         // ---- Init ------------------------------------------------------------
@@ -967,10 +1307,11 @@
             els.lookup.addEventListener('click', run);
             document.getElementById('share').addEventListener('click', shareURL);
             document.getElementById('clear').addEventListener('click', clearAll);
+            els.tabs.addEventListener('keydown', moveTabFocus);
             els.domain.addEventListener('keydown', event => {
                 if (event.key === 'Enter') run();
             });
-            els.domain.focus();
+            restoreTabs();
         }
 
         init();
