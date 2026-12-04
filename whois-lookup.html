@@ -17,6 +17,40 @@
             font-size: 0.9rem;
         }
 
+        /* A failed lookup: marked by the "Error" label as well as the error colours. */
+        .whois-error {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem 1rem;
+            margin: 0 0 1rem;
+            padding: 0.75rem 1rem;
+            background: var(--err-bg);
+            border-radius: var(--radius);
+        }
+
+        .whois-error .whois-message {
+            margin: 0;
+            overflow-wrap: anywhere;
+        }
+
+        .whois-error-label {
+            margin: 0 0 0.25rem;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: var(--err-ink);
+        }
+
+        .whois-ascii-name {
+            margin-left: 0.5rem;
+            font-size: 0.85rem;
+            font-weight: 400;
+            color: var(--muted);
+        }
+
         .whois-raw {
             margin-bottom: 1rem;
             border: 1px solid var(--line);
@@ -343,7 +377,7 @@
 <body>
     <a href="index.html" class="back-link">&larr; All Tools</a>
     <h1>WHOIS Lookup</h1>
-    <p class="lede">Enter a domain to see who registered it, when, and how it is set up.</p>
+    <p class="lede">Enter a domain to see who registered it, when, and how it is set up. Enter several to compare them.</p>
 
     <div class="field">
         <label for="domain">Domain</label>
@@ -1297,7 +1331,9 @@
 
             const header = document.createElement('div');
             header.className = 'card-header';
-            header.appendChild(textElement('h2', 'whois-summary-name', summary.name));
+            const heading = textElement('h2', 'whois-summary-name', readableName(summary.name));
+            if (heading.textContent !== summary.name) heading.appendChild(textElement('span', 'whois-ascii-name', summary.name));
+            header.appendChild(heading);
             header.appendChild(textElement('span', 'spacer', ''));
             const copySummary = textElement('button', 'small', 'Copy summary');
             copySummary.addEventListener('click', () => copyText(summaryText(summary)));
@@ -1368,20 +1404,67 @@
             return card;
         }
 
-        function renderResult(result) {
+        const UNDISPLAYABLE_MESSAGE = 'This record could not be displayed';
+
+        // A record the page cannot summarise counts as a failed lookup, its raw records still available.
+        function displayableResult(result) {
+            if (result.state !== 'ok') return result;
+            try {
+                summarise(result);
+                return result;
+            } catch (e) {
+                return Object.assign({}, result, { state: 'error', message: UNDISPLAYABLE_MESSAGE });
+            }
+        }
+
+        // The "Try again" button for a failed tab; it looks the tab up again.
+        function retryButton(tabName) {
+            const button = textElement('button', 'small', 'Try again');
+            button.addEventListener('click', () => {
+                fetchTab(tabName, true);
+                // The button goes away with the failure, so focus moves to the domain's pill.
+                if (state.view === 'single') focusTabAt(state.tabs.findIndex(tab => tab.name === tabName));
+            });
+            return button;
+        }
+
+        // A failure, marked as one in words as well as colour, with Try again when asking again can help.
+        function errorBlock(message, tabName, retryable) {
+            const block = document.createElement('div');
+            block.className = 'whois-error';
+            const text = document.createElement('div');
+            text.appendChild(textElement('h2', 'whois-error-label', 'Error'));
+            text.appendChild(textElement('p', 'whois-message', message));
+            block.appendChild(text);
+            if (retryable) block.appendChild(retryButton(tabName));
+            return block;
+        }
+
+        function renderResult(result, tabName) {
             els.result.textContent = '';
-            if (result.state !== 'ok') {
+            if (result.state === 'none') {
                 els.result.appendChild(textElement('p', 'whois-message', result.message));
-                if (result.state === 'none') {
-                    els.result.appendChild(textElement('p', 'whois-note', 'This does not guarantee the domain is available.'));
-                }
+                els.result.appendChild(textElement('p', 'whois-note', 'This does not guarantee the domain is available.'));
                 return;
             }
-            if (result.note) els.result.appendChild(textElement('p', 'whois-note', result.note));
-            if (result.registrarNote) els.result.appendChild(textElement('p', 'whois-note', result.registrarNote));
-            const now = new Date();
-            els.result.appendChild(summaryCard(summarise(result, now), now));
-            els.result.appendChild(rawSection('Raw registry record', result.registry));
+            let shown = null;
+            if (result.state === 'ok') {
+                try {
+                    const now = new Date();
+                    const summary = summarise(result, now);
+                    shown = document.createDocumentFragment();
+                    summary.notes.forEach(note => shown.appendChild(textElement('p', 'whois-note', note)));
+                    shown.appendChild(summaryCard(summary, now));
+                } catch (e) {
+                    shown = null;
+                }
+            }
+            if (!shown) {
+                const message = result.state === 'ok' ? UNDISPLAYABLE_MESSAGE : result.message;
+                shown = errorBlock(message, tabName, result.retryable !== false);
+            }
+            els.result.appendChild(shown);
+            if (result.registry) els.result.appendChild(rawSection('Raw registry record', result.registry));
             if (result.registrar) els.result.appendChild(rawSection('Raw registrar record', result.registrar));
         }
 
@@ -1391,9 +1474,9 @@
             const tab = findTab(state.active);
             if (!tab) return;
             if (tab.status === 'loading') {
-                els.result.appendChild(textElement('p', 'whois-message', 'Looking up ' + tab.name + '…'));
+                els.result.appendChild(textElement('p', 'whois-message', 'Looking up ' + readableName(tab.name) + '…'));
             } else if (tab.result) {
-                renderResult(tab.result);
+                renderResult(tab.result, tab.name);
             }
         }
 
@@ -1570,19 +1653,27 @@
                 wrapper.className = 'whois-tab whois-tab-' + look + (selected ? ' whois-tab-selected' : '');
                 wrapper.dataset.name = tab.name;
 
-                const button = textElement('button', 'chip', tab.name);
+                const readable = readableName(tab.name);
+                const button = textElement('button', 'chip', readable);
                 const marker = textElement('span', 'whois-tab-marker', TAB_STATES[look].marker);
                 marker.setAttribute('aria-hidden', 'true');
                 button.appendChild(marker);
                 button.setAttribute('aria-pressed', String(selected));
                 const spoken = TAB_STATES[look].spoken;
-                button.setAttribute('aria-label', spoken ? tab.name + ', ' + spoken : tab.name);
-                if (spoken) button.title = spoken.charAt(0).toUpperCase() + spoken.slice(1);
+                button.setAttribute('aria-label', spoken ? readable + ', ' + spoken : readable);
+                // The tooltip gives the ASCII form of an international name, and the state in words.
+                const title = [readable !== tab.name ? tab.name : '', spoken ? spoken.charAt(0).toUpperCase() + spoken.slice(1) : '']
+                    .filter(Boolean).join(' — ');
+                if (title) button.title = title;
                 button.addEventListener('click', () => selectTab(tab.name));
 
                 const close = textElement('button', 'whois-tab-close', '×');
-                close.setAttribute('aria-label', 'Close ' + tab.name);
-                close.addEventListener('click', () => focusTabAt(closeTab(tab.name)));
+                close.setAttribute('aria-label', 'Close ' + readable);
+                close.addEventListener('click', event => {
+                    // The second click of a double click would land on the next tab's ×, which slides under the pointer.
+                    if (event.detail > 1) return;
+                    focusTabAt(closeTab(tab.name));
+                });
 
                 wrapper.appendChild(button);
                 wrapper.appendChild(close);
@@ -1609,36 +1700,46 @@
         }
 
         // Adds a tab for each name not already open, up to MAX_TABS, then selects and fetches the last one;
-        // in compare view the new tabs are fetched as columns instead.
+        // in compare view the tabs are fetched as columns instead. Names already open are looked up again.
+        // Returns whether any name was refused because MAX_TABS were open.
         function openDomains(names) {
             let target = null;
             let refused = false;
             names.forEach(name => {
-                if (!findTab(name)) {
-                    if (state.tabs.length >= MAX_TABS) {
-                        refused = true;
-                        return;
-                    }
+                const open = findTab(name);
+                if (open) {
+                    // Queued again, so the compare view looks it up afresh.
+                    if (open.status === 'done' && state.view === 'compare') open.status = 'idle';
+                } else if (state.tabs.length >= MAX_TABS) {
+                    refused = true;
+                    return;
+                } else {
                     state.tabs.push({ name: name, status: 'idle', result: null });
                 }
                 target = name;
             });
-            if (refused) showStatus(MAX_TABS + ' domains open — close one to add another', 'warning');
-            if (!target) return;
-            // While comparing, new domains join as columns and load alongside the others.
+            if (!target) return refused;
+            // While comparing, the domains join as columns and load alongside the others.
             if (state.view === 'compare') {
                 saveState();
                 render();
+                scrollColumnIntoView(target);
                 fetchCompareColumns();
-                return;
+                return refused;
             }
             selectTab(target);
             fetchTab(target, true);
+            return refused;
+        }
+
+        function scrollColumnIntoView(name) {
+            const heading = Array.from(els.result.querySelectorAll('.whois-compare thead th[scope="col"]')).find(th => th.dataset.name === name);
+            if (heading) heading.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         }
 
         function selectTab(name) {
             if (!findTab(name)) return;
-            els.domain.value = name;
+            els.domain.value = readableName(name);
             // Already on screen: redrawing would close any raw record the user has opened.
             if (state.active === name && state.view === 'single') {
                 fetchTab(name);
@@ -1659,7 +1760,7 @@
             if (state.active === name) {
                 const neighbour = state.tabs[index] || state.tabs[index - 1];
                 state.active = neighbour ? neighbour.name : null;
-                els.domain.value = state.active || '';
+                els.domain.value = state.active ? readableName(state.active) : '';
             }
             // One tab is nothing to compare: show it on its own.
             if (state.tabs.length < 2) state.view = 'single';
@@ -1701,18 +1802,21 @@
             if (!tab || tab.status === 'loading' || (tab.status === 'done' && !force)) return;
             tab.status = 'loading';
             runningLookups++;
-            renderTabChange(tab);
-            let result;
             try {
-                result = await lookupDomain(tab.name);
-            } catch (e) {
-                result = failedResult(tab.name, 'The lookup could not be completed — try again');
+                renderTabChange(tab);
+                let result;
+                try {
+                    result = await lookupDomain(tab.name);
+                } catch (e) {
+                    result = failedResult(tab.name, 'The lookup could not be completed — try again');
+                }
+                // Closed or cleared while the lookup ran: nobody wants this result.
+                if (state.tabs.includes(tab)) storeResult(tab, displayableResult(result));
+            } finally {
+                // Even if storing or drawing the result fails, the lookup frees a place for the next compare column.
+                runningLookups--;
+                fetchCompareColumns();
             }
-            runningLookups--;
-            // Closed or cleared while the lookup ran: nobody wants this result.
-            if (state.tabs.includes(tab)) storeResult(tab, result);
-            // The finished lookup frees a place for the next compare column.
-            fetchCompareColumns();
         }
 
         // Stores a finished lookup. The screen changes only when it lands in the selected tab.
@@ -1728,7 +1832,7 @@
                 }
                 if (state.active === tab.name) {
                     state.active = result.name;
-                    els.domain.value = result.name;
+                    els.domain.value = readableName(result.name);
                 }
                 tab.name = result.name;
                 saveState();
@@ -1788,15 +1892,21 @@
             else if (fromUrl) showStatus('Loaded from URL', 'info');
         }
 
-        // Moves focus between tabs with the Left and Right arrow keys, wrapping at the ends.
+        // Moves focus between tabs with the Left and Right arrow keys, wrapping at the ends, and to the
+        // first and last tab with Home and End.
         function moveTabFocus(event) {
-            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
             const buttons = tabButtons();
             const index = buttons.indexOf(document.activeElement);
             if (index < 0) return;
+            const targets = {
+                ArrowLeft: (index - 1 + buttons.length) % buttons.length,
+                ArrowRight: (index + 1) % buttons.length,
+                Home: 0,
+                End: buttons.length - 1
+            };
+            if (!Object.prototype.hasOwnProperty.call(targets, event.key)) return;
             event.preventDefault();
-            const step = event.key === 'ArrowRight' ? 1 : -1;
-            buttons[(index + step + buttons.length) % buttons.length].focus();
+            buttons[targets[event.key]].focus();
         }
 
         // ---- Init ------------------------------------------------------------
