@@ -322,7 +322,8 @@
         }
 
         .whois-compare-frame::before {
-            left: var(--whois-label-width);
+            /* The label column can grow past its set width to fit its labels, so the page measures where it ends. */
+            left: var(--whois-fade-start, var(--whois-label-width));
             background: linear-gradient(to right, var(--surface), transparent);
         }
 
@@ -1354,8 +1355,13 @@
             return el;
         }
 
+        // A record as indented JSON. Throws when the record is nested too deep to turn into text.
+        function recordText(record) {
+            return JSON.stringify(record, null, 2);
+        }
+
         function rawSection(title, record) {
-            const json = JSON.stringify(record, null, 2);
+            const json = recordText(record);
             const details = document.createElement('details');
             details.className = 'whois-raw';
             details.appendChild(textElement('summary', '', title));
@@ -1372,6 +1378,14 @@
             body.appendChild(textElement('pre', '', json));
             details.appendChild(body);
             return details;
+        }
+
+        // The raw record sections of a result. Throws when a record cannot be turned into text (nested too deep).
+        function rawSections(result) {
+            const sections = document.createDocumentFragment();
+            if (result.registry) sections.appendChild(rawSection('Raw registry record', result.registry));
+            if (result.registrar) sections.appendChild(rawSection('Raw registrar record', result.registrar));
+            return sections;
         }
 
         // The badge for an expiry worth flagging, or null.
@@ -1473,24 +1487,42 @@
 
         const UNDISPLAYABLE_MESSAGE = 'This record could not be displayed';
 
-        // A record the page cannot summarise counts as a failed lookup, its raw records still available.
+        // A result the page cannot show counts as a failed lookup: records that cannot be turned into text
+        // are dropped, and a record that cannot be summarised keeps its raw records.
         function displayableResult(result) {
             if (result.state !== 'ok') return result;
+            const failed = Object.assign({}, result, { state: 'error', message: UNDISPLAYABLE_MESSAGE });
+            try {
+                [result.registry, result.registrar].forEach(record => record && recordText(record));
+            } catch (e) {
+                return Object.assign(failed, { registry: null, registrar: null });
+            }
             try {
                 summarise(result);
                 return result;
             } catch (e) {
-                return Object.assign({}, result, { state: 'error', message: UNDISPLAYABLE_MESSAGE });
+                return failed;
             }
         }
 
-        // The "Try again" button for a failed tab; it looks the tab up again.
+        // The "Try again" button for a failed tab; it looks the tab up again. The button goes away with the
+        // failure, so focus moves to the domain's pill, or to its column heading while comparing.
         function retryButton(tabName) {
             const button = textElement('button', 'small', 'Try again');
             button.addEventListener('click', () => {
-                fetchTab(tabName, true);
-                // The button goes away with the failure, so focus moves to the domain's pill.
-                if (state.view === 'single') focusTabAt(state.tabs.findIndex(tab => tab.name === tabName));
+                const tab = findTab(tabName);
+                if (!tab || tab.status === 'loading') return;
+                if (state.view === 'compare') {
+                    // Queued like any other column, so no more than COMPARE_CONCURRENCY lookups run at once.
+                    tab.status = 'idle';
+                    renderTabChange(tab);
+                    fetchCompareColumns();
+                    const heading = compareHeading(tabName);
+                    if (heading) heading.querySelector('button').focus();
+                } else {
+                    fetchTab(tabName, true);
+                    focusTabAt(state.tabs.indexOf(tab));
+                }
             });
             return button;
         }
@@ -1522,17 +1554,20 @@
                     shown = document.createDocumentFragment();
                     summary.notes.forEach(note => shown.appendChild(textElement('p', 'whois-note', note)));
                     shown.appendChild(summaryCard(summary, now));
+                    shown.appendChild(rawSections(result));
                 } catch (e) {
                     shown = null;
                 }
             }
             if (!shown) {
                 const message = result.state === 'ok' ? UNDISPLAYABLE_MESSAGE : result.message;
-                shown = errorBlock(message, tabName, result.retryable !== false);
+                shown = document.createDocumentFragment();
+                shown.appendChild(errorBlock(message, tabName, result.retryable !== false));
+                try {
+                    shown.appendChild(rawSections(result));
+                } catch (e) { /* records too deep to turn into text: the error stands alone */ }
             }
             els.result.appendChild(shown);
-            if (result.registry) els.result.appendChild(rawSection('Raw registry record', result.registry));
-            if (result.registrar) els.result.appendChild(rawSection('Raw registrar record', result.registrar));
         }
 
         // The selected tab's lookup, or nothing when no tab is open.
@@ -1657,6 +1692,8 @@
             const frame = card.querySelector('.whois-compare-frame');
             const scroller = frame.querySelector('.scroll-x');
             const hidden = scroller.scrollWidth - scroller.clientWidth;
+            const labelsEnd = frame.querySelector('.whois-compare-corner').getBoundingClientRect().right - frame.getBoundingClientRect().left;
+            frame.style.setProperty('--whois-fade-start', labelsEnd + 'px');
             frame.classList.toggle('whois-fade-left', scroller.scrollLeft > 1);
             frame.classList.toggle('whois-fade-right', scroller.scrollLeft < hidden - 1);
         }
@@ -1724,6 +1761,7 @@
                 });
             });
             markPartialColumns(card);
+            revealAddedColumn();
             updateScrollFades(card);
         }
 
@@ -1839,9 +1877,9 @@
             if (!target) return refused;
             // While comparing, the domains join as columns and load alongside the others.
             if (state.view === 'compare') {
+                columnToReveal = target;
                 saveState();
                 render();
-                scrollColumnIntoView(target);
                 fetchCompareColumns();
                 return refused;
             }
@@ -1850,9 +1888,20 @@
             return refused;
         }
 
-        function scrollColumnIntoView(name) {
-            const heading = Array.from(els.result.querySelectorAll('.whois-compare thead th[scope="col"]')).find(th => th.dataset.name === name);
+        function compareHeading(name) {
+            return Array.from(els.result.querySelectorAll('.whois-compare thead th[scope="col"]')).find(th => th.dataset.name === name) || null;
+        }
+
+        // The column added while comparing; it is scrolled into view after every redraw until its lookup is done,
+        // because its values widen it only once they arrive.
+        let columnToReveal = null;
+
+        function revealAddedColumn() {
+            if (!columnToReveal) return;
+            const heading = compareHeading(columnToReveal);
             if (heading) heading.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            const tab = findTab(columnToReveal);
+            if (!tab || tab.status === 'done') columnToReveal = null;
         }
 
         function selectTab(name) {
@@ -1929,7 +1978,19 @@
                     result = failedResult(tab.name, 'The lookup could not be completed — try again');
                 }
                 // Closed or cleared while the lookup ran: nobody wants this result.
-                if (state.tabs.includes(tab)) storeResult(tab, displayableResult(result));
+                if (state.tabs.includes(tab)) {
+                    try {
+                        storeResult(tab, displayableResult(result));
+                    } catch (e) {
+                        // A tab is never left loading: it ends as failed, and the error still surfaces.
+                        if (tab.status === 'loading') {
+                            tab.status = 'done';
+                            tab.result = failedResult(tab.name, UNDISPLAYABLE_MESSAGE);
+                            renderTabChange(tab);
+                        }
+                        throw e;
+                    }
+                }
             } finally {
                 // Even if storing or drawing the result fails, the lookup frees a place for the next compare column.
                 runningLookups--;
