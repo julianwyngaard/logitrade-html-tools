@@ -297,8 +297,11 @@
             white-space: nowrap;
         }
 
+        /* The message spans down to the card's edge, which needs no rule of its own. */
         .whois-compare-table td.whois-compare-message {
+            vertical-align: top;
             color: var(--muted);
+            border-bottom: none;
         }
 
         .whois-compare-domain {
@@ -1029,9 +1032,8 @@
         function summaryRows(summary) {
             const rows = [];
             if (summary.registrar) {
-                const values = [{ text: summary.registrar.name }];
-                if (summary.registrar.ianaId) values.push({ text: 'IANA ID ' + summary.registrar.ianaId });
-                rows.push({ label: 'Registrar', values: values });
+                const iana = summary.registrar.ianaId ? ' · IANA ID ' + summary.registrar.ianaId : '';
+                rows.push({ label: 'Registrar', values: [{ text: summary.registrar.name + iana }] });
             }
             [['Registered', summary.registered], ['Expires', summary.expires], ['Updated', summary.updated]].forEach(([label, date]) => {
                 if (date) rows.push({ label: label, values: [{ text: formatDate(date), title: date.toISOString(), date: date }] });
@@ -1243,6 +1245,8 @@
                 const i = COMPARE_LABELS.indexOf(row.label);
                 if (i >= 0) cells[i] = row.values.map(v => v.text).join('\n');
             });
+            // The registrar's name alone keeps the column narrow; the IANA ID stays in the single view.
+            if (summary.registrar) cells[COMPARE_LABELS.indexOf('Registrar')] = summary.registrar.name;
             const registrant = summary.contacts.find(contact => contact.role === 'Registrant');
             if (registrant) {
                 cells[COMPARE_LABELS.indexOf('Registrant')] = registrant.redacted ? 'Redacted' : registrant.name || registrant.org || '';
@@ -1257,15 +1261,16 @@
         }
 
         // Tab-separated text that pastes into a spreadsheet as a grid: a header row of names, then
-        // one line per row, with several values in a cell joined by commas.
+        // one line per row, with several values in a cell joined by commas. Line breaks and tabs inside
+        // values are replaced too, so no value can break the grid.
         function compareText(tabs) {
-            const flatten = text => text.replace(/\t/g, ' ').replace(/\n/g, ', ');
+            const flatten = text => text.replace(/\t/g, ' ').replace(/\r\n|\r|\n/g, ', ');
             const lines = [[''].concat(tabs.map(tab => tab.name)).join('\t')];
             compareRows(tabs).forEach(row => lines.push([row.label].concat(row.cells).map(flatten).join('\t')));
             return lines.join('\n');
         }
 
-        // The table's frame: a heading button per domain and an empty cell per fact, filled by renderCompare.
+        // The table's frame: a heading button per domain; renderCompare fills the body.
         function compareCard(names) {
             const card = document.createElement('section');
             card.className = 'card whois-compare';
@@ -1273,7 +1278,9 @@
 
             const header = document.createElement('div');
             header.className = 'card-header';
-            header.appendChild(textElement('h2', 'whois-compare-title', 'Compare'));
+            const title = textElement('h2', 'whois-compare-title', 'Compare');
+            title.id = 'compare-title';
+            header.appendChild(title);
             header.appendChild(textElement('span', 'spacer', ''));
             const copy = textElement('button', 'small', 'Copy table');
             copy.addEventListener('click', () => copyText(compareText(state.tabs)));
@@ -1284,6 +1291,7 @@
             scroller.className = 'scroll-x';
             const table = document.createElement('table');
             table.className = 'whois-compare-table';
+            table.setAttribute('aria-labelledby', 'compare-title');
             table.style.setProperty('--whois-columns', names.length);
 
             const headRow = table.createTHead().insertRow();
@@ -1301,23 +1309,15 @@
                 headRow.appendChild(th);
             });
 
-            const body = table.createTBody();
-            COMPARE_LABELS.forEach(label => {
-                const row = body.insertRow();
-                row.dataset.row = label;
-                const th = textElement('th', '', label);
-                th.scope = 'row';
-                row.appendChild(th);
-                names.forEach(() => row.insertCell());
-            });
-
+            table.createTBody();
             scroller.appendChild(table);
             card.appendChild(scroller);
             return card;
         }
 
-        // Fills the compare table in place, so keyboard focus and sideways scrolling survive as columns
-        // arrive; the frame is rebuilt only when the open domains change.
+        // Redraws the table body inside a lasting frame, so keyboard focus and sideways scrolling survive
+        // as columns arrive; the frame is rebuilt only when the open domains change. A column with no
+        // facts shows its message once, in a cell spanning every row.
         function renderCompare() {
             const names = state.tabs.map(tab => tab.name);
             let card = els.result.querySelector('.whois-compare');
@@ -1326,17 +1326,31 @@
                 card = compareCard(names);
                 els.result.appendChild(card);
             }
-            const rows = card.querySelector('tbody').rows;
             const now = new Date();
-            state.tabs.forEach((tab, column) => {
-                const summary = columnSummary(tab, now);
-                compareColumn(tab, summary).forEach((text, i) => {
-                    const cell = rows[i].cells[column + 1];
-                    cell.textContent = text;
-                    cell.className = summary ? '' : 'whois-compare-message';
+            const summaries = state.tabs.map(tab => columnSummary(tab, now));
+            const columns = state.tabs.map((tab, i) => compareColumn(tab, summaries[i]));
+            const body = card.querySelector('tbody');
+            body.textContent = '';
+            COMPARE_LABELS.forEach((label, i) => {
+                const row = body.insertRow();
+                row.dataset.row = label;
+                const th = textElement('th', '', label);
+                th.scope = 'row';
+                row.appendChild(th);
+                columns.forEach((cells, column) => {
+                    const summary = summaries[column];
+                    if (!summary) {
+                        if (i > 0) return;
+                        const message = textElement('td', 'whois-compare-message', cells[0]);
+                        message.rowSpan = COMPARE_LABELS.length;
+                        row.appendChild(message);
+                        return;
+                    }
+                    const cell = textElement('td', '', cells[i]);
+                    const badge = label === 'Expires' && expiryBadge(summary);
+                    if (badge) cell.appendChild(badge);
+                    row.appendChild(cell);
                 });
-                const badge = summary && expiryBadge(summary);
-                if (badge) rows[COMPARE_LABELS.indexOf('Expires')].cells[column + 1].appendChild(badge);
             });
         }
 
@@ -1422,7 +1436,8 @@
             return state.tabs.find(tab => tab.name === name) || null;
         }
 
-        // Adds a tab for each name not already open, up to MAX_TABS, then selects and fetches the last one.
+        // Adds a tab for each name not already open, up to MAX_TABS, then selects and fetches the last one;
+        // in compare view the new tabs are fetched as columns instead.
         function openDomains(names) {
             let target = null;
             let refused = false;
@@ -1438,6 +1453,13 @@
             });
             if (refused) showStatus(MAX_TABS + ' domains open — close one to add another', 'warning');
             if (!target) return;
+            // While comparing, new domains join as columns and load alongside the others.
+            if (state.view === 'compare') {
+                saveState();
+                render();
+                fetchCompareColumns();
+                return;
+            }
             selectTab(target);
             fetchTab(target, true);
         }
