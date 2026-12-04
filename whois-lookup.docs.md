@@ -6,13 +6,14 @@ Look up who registered a domain, when, and how it is set up, using RDAP (the off
 
 - **Plain-English summary**: a one-line headline ("Registered 25 years ago with MarkMonitor Inc. Expires in 3 weeks.") above a table of registrar, registered, expires and updated dates, status, nameservers and DNSSEC (whether the domain's DNS is cryptographically signed)
 - **Expiry badge**: `Expires soon` when 30 days or fewer remain; `Expired` when the date has passed or the domain is in its redemption or pending-delete period (the last stages before a lapsed domain is released)
-- **Readable status**: standard codes such as `clientTransferProhibited` are shown as "Transfer locked"; hover to see the original codes
-- **Contacts**: registrant, administrative, technical, billing and abuse contacts, built field by field from the registrar's record first and the registry's record second; contacts with nothing left after redaction read "Redacted for privacy"
+- **Readable status**: standard codes such as `clientTransferProhibited` are shown as "Transfer locked"; hover to see the original codes. Statuses are listed alphabetically and nameservers in natural order (ns1, ns2 … ns10), the same for every domain
+- **Contacts**: registrant, administrative, technical, billing and abuse contacts. Each comes from the registrar's record when it has anything usable, otherwise the registry's; the two are combined field by field only for the abuse contact, or when both records name the same contact handle, so details of two different parties are never fused into one line. Only the domain's own top-level contacts are used (a registrar's own staff are never shown as the domain's contacts); only the abuse contact may sit inside the registrar's entry. Placeholders such as "REDACTED", "Data Protected" or "Withheld" are never shown as details, and contacts with nothing left after redaction read "Redacted for privacy". A name and organisation that are the same are shown once
 - **Registry and registrar records**: the tool asks the registry, then follows its link to the registrar, which usually holds the fuller record; both raw records are shown underneath, untouched, with Copy buttons
-- **Subdomains**: `www.bbc.co.uk` is shortened until a registered domain answers, and the page says "Showing bbc.co.uk, the registered domain for www.bbc.co.uk"; a shared suffix such as `co.uk` is never shown as the answer
-- **Tabs**: hold up to 10 domains at once; paste several domains separated by spaces or commas to open a tab for each; looking up a domain that is already open looks it up again
-- **Compare**: with two or more tabs open, show every domain side by side in one table; Copy table gives tab-separated text that pastes into a spreadsheet
-- **Clear failure messages**: "No RDAP server for .de", "No registration found for …", rate limiting and unreachable servers are each named; "no registration found" never claims a domain is available
+- **Subdomains**: `www.bbc.co.uk` is shortened until a registered domain answers, and the page says "Showing bbc.co.uk, the registered domain for www.bbc.co.uk"; a shared suffix such as `co.uk` is never shown as the answer, whether the tool shortened to it or the registry answered with it. A long name is cut to its last few labels first, so a lookup makes at most about three requests to the registry
+- **Tabs**: hold up to 10 domains at once; paste several domains separated by spaces or commas to open a tab for each; looking up a domain that is already open looks it up again, in the single view and while comparing. Entries that are not valid domains, or past the tenth, are left out and the status line says so
+- **Compare**: with two or more tabs open, show every domain side by side in one table; Copy table gives tab-separated text that pastes into a spreadsheet. Values never wrap mid-word: columns grow and the table scrolls sideways, with a fade at the edge while more columns are hidden. A column whose registrar record could not be loaded is marked **Partial**
+- **Clear failure messages**: "Can't look up .de domains — no lookup service (RDAP) is listed for .de", "No registration found for …", being offline, a slow server, rate limiting, registry errors and unreachable servers are each named in plain words; "no registration found" never claims a domain is available. A failed lookup is shown in a marked error box with **Try again**, except when asking again cannot help
+- **International names**: shown in their readable form (`münchen.de`), with the `xn--` form the registries use as secondary detail; links, storage and requests use the `xn--` form
 - **DNS records link**: jumps to DNS Lookup for the same domain
 - **Shareable URLs**: one link carries every open domain, the selected one, and whether you were comparing
 
@@ -21,7 +22,7 @@ Look up who registered a domain, when, and how it is set up, using RDAP (the off
 1. Enter a domain (e.g. `example.com`), a URL or an email address; the tool reduces it to the domain
 2. Click **Look up** (or press Enter)
 3. Read the summary; open **Raw registry record** or **Raw registrar record** for every detail
-4. Look up more domains to add tabs; click a tab to switch, or `×` to close it. Left and Right arrow keys move between tabs
+4. Look up more domains to add tabs; click a tab to switch, or `×` to close it. Left and Right arrow keys move between tabs; Home and End jump to the first and last
 5. Click **Compare** to see all open domains in one table; click a column heading or a tab to go back to that domain. A domain looked up while comparing joins the table as a new column
 6. Use **Share URL** to copy a link to the whole set; **Clear** closes every tab
 
@@ -33,13 +34,14 @@ Look up who registered a domain, when, and how it is set up, using RDAP (the off
 
 Example: `?domains=google.com,github.com&active=github.com`
 
-Opening a link looks up only the selected domain (or every domain in compare view); the others load when you click them. Invalid names and duplicates are dropped. **Share URL** writes the address bar the first time; after that, while the address bar carries a query, it is kept up to date as you open, close and switch tabs.
+Opening a link looks up only the selected domain (or every domain in compare view); the others load when you click them. Invalid names and duplicates are dropped, and the status line says how many were skipped; a link with no valid domain says "No valid domains in this link". **Share URL** writes the address bar the first time; after that, while the address bar carries a query, it is kept up to date as you open, close and switch tabs (it returns to the bare address if the set grows too long to share).
 
 ## Technical Notes
 
 - Lookups go straight from your browser to three places and nowhere else: IANA (`data.iana.org`, for the official list of which server answers for each top-level domain), the domain's registry, and the registrar the registry points to. No server of ours is involved.
-- Coverage depends on IANA's list. All generic top-level domains (`.com`, `.org`, `.dev`, `.ai` and so on) and many country domains (`.uk`, `.au`, `.fr`, `.nl`, `.ca`, `.br`, `.in`) are covered. Several country domains, including `.io`, `.de`, `.co`, `.me`, `.us`, `.eu`, `.jp` and `.cn`, had no RDAP server in the list on 2026-12-05, so they show "No RDAP server". A browser cannot use the old WHOIS protocol, so there is no fallback for them. The few registries that offer only plain `http://` are treated the same way, because a secure page cannot call them.
+- Coverage depends on IANA's list. All generic top-level domains (`.com`, `.org`, `.dev`, `.ai` and so on) and many country domains (`.uk`, `.au`, `.fr`, `.nl`, `.ca`, `.br`, `.in`) are covered. Several country domains, including `.io`, `.de`, `.co`, `.me`, `.us`, `.eu`, `.jp` and `.cn`, had no RDAP server in the list on 2026-12-05, so they show "Can't look up .de domains" (or the matching ending). A browser cannot use the old WHOIS protocol, so there is no fallback for them. The few registries that offer only plain `http://` are treated the same way, because a secure page cannot call them.
 - Contact details are usually redacted by registries and registrars for privacy; the abuse contact is often the only one shown in full.
+- "Registry data last refreshed" is the registry's own date; it is left out when the registry gives none.
 - Only domain names are stored in your browser: the open tabs, the selected one and the view, in localStorage key `whois-lookup-state`. Lookup results are always fetched fresh. IANA's server list is kept for 24 hours in `whois-lookup-servers`; Clear leaves it in place.
 - Each request gives up after 10 seconds. Compare runs at most three lookups at a time.
 - Record values are rendered as text, so a malicious registry record cannot inject markup. Only `https:` links from a record are followed.
