@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WHOIS Lookup - tools.julianwyngaard.dev</title>
+    <link rel="stylesheet" href="tools.css">
+    <style>
+        /* Tool-specific styles, scoped under .whois-… classes. */
+        .whois-message {
+            margin: 0 0 1rem;
+        }
+
+        .whois-note {
+            margin: 0 0 1rem;
+            color: var(--muted);
+            font-size: 0.9rem;
+        }
+
+        .whois-raw {
+            margin-bottom: 1rem;
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+        }
+
+        .whois-raw summary {
+            padding: 0.5rem 0.75rem;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .whois-raw-body {
+            padding: 0 0.75rem 0.75rem;
+        }
+
+        .whois-raw-actions {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 0.5rem;
+        }
+
+        .whois-raw pre {
+            margin: 0;
+            max-height: 30rem;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+    </style>
+</head>
+<body>
+    <a href="index.html" class="back-link">&larr; All Tools</a>
+    <h1>WHOIS Lookup</h1>
+    <p class="lede">Enter a domain to see who registered it, when, and how it is set up.</p>
+
+    <div class="field">
+        <label for="domain">Domain</label>
+        <input type="text" id="domain" placeholder="example.com" autocomplete="off" autocapitalize="off" spellcheck="false">
+    </div>
+
+    <div class="buttons">
+        <button id="lookup" class="primary">Look up</button>
+        <button id="share">Share URL</button>
+        <button id="clear">Clear</button>
+    </div>
+
+    <main>
+        <div id="result"></div>
+    </main>
+
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+
+    <footer>
+        <a href="index.html">tools.julianwyngaard.dev</a> |
+        <a href="https://github.com/julianwyngaard/logitrade-html-tools">Source</a>
+    </footer>
+
+    <script>
+        // ABOUTME: WHOIS Lookup — shows the registration record for a domain using RDAP, the successor to WHOIS.
+        // ABOUTME: Finds the registry's RDAP server in IANA's list, asks the registry, then follows its link to the registrar.
+
+        const STORAGE_KEY = 'whois-lookup-state';
+        const SERVERS_KEY = 'whois-lookup-servers';
+        const SERVERS_URL = 'https://data.iana.org/rdap/dns.json';
+        const SERVERS_MAX_AGE_MS = 86400000;
+        const MAX_URL_LENGTH = 1500;
+        const REQUEST_TIMEOUT_MS = 10000;
+
+        const els = {
+            domain: document.getElementById('domain'),
+            lookup: document.getElementById('lookup'),
+            result: document.getElementById('result'),
+            status: document.getElementById('status')
+        };
+
+        // The name of the record on screen, used by Share URL.
+        let shownName = null;
+
+        // ---- Status ----------------------------------------------------------
+        let statusTimer = null;
+
+        function showStatus(message, type) {
+            clearTimeout(statusTimer);
+            els.status.textContent = message;
+            els.status.className = 'status ' + (type || 'info');
+            // Errors stay up; everything else clears itself.
+            if (type !== 'error') statusTimer = setTimeout(clearStatus, 3000);
+        }
+
+        function clearStatus() {
+            clearTimeout(statusTimer);
+            els.status.textContent = '';
+            els.status.className = 'status';
+        }
+
+        // ---- Clipboard -------------------------------------------------------
+        function copyText(text) {
+            if (!text) {
+                showStatus('Nothing to copy', 'info');
+                return;
+            }
+            navigator.clipboard.writeText(text)
+                .then(() => showStatus('Copied to clipboard', 'success'))
+                // Never claim success we cannot confirm.
+                .catch(() => showStatus('Copy failed — select and copy manually', 'error'));
+        }
+
+        // ---- URL state -------------------------------------------------------
+        function buildQuery() {
+            return shownName ? 'domains=' + shownName : '';
+        }
+
+        function shareURL() {
+            const qs = buildQuery();
+            if (!qs) {
+                showStatus('Nothing to share', 'info');
+                return;
+            }
+            if (qs.length > MAX_URL_LENGTH) {
+                showStatus('URL too long to share', 'error');
+                return;
+            }
+            const url = location.origin + location.pathname + '?' + qs;
+            history.replaceState({}, '', '?' + qs);
+            navigator.clipboard.writeText(url)
+                .then(() => showStatus('URL copied to clipboard', 'success'))
+                .catch(() => showStatus('URL updated — copy from address bar', 'info'));
+        }
+
+        // ---- Persistence -----------------------------------------------------
+        function clearAll() {
+            els.domain.value = '';
+            els.result.textContent = '';
+            shownName = null;
+            try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+            history.replaceState({}, '', location.pathname);
+            showStatus('Cleared', 'success');
+            els.domain.focus();
+        }
+
+        // ---- Input -----------------------------------------------------------
+        const LABEL_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+
+        // Reduces a bare domain, URL or email address to a lowercase ASCII hostname.
+        function cleanInput(raw) {
+            if (typeof raw !== 'string') return null;
+            const text = raw.trim();
+            if (!text) return null;
+            // Without a scheme, the URL parser treats "user@" as credentials, which handles email addresses.
+            const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : 'http://' + text;
+            let hostname;
+            try {
+                hostname = new URL(withScheme).hostname;
+            } catch (e) {
+                return null;
+            }
+            hostname = hostname.replace(/\.$/, '');
+            if (hostname.length > 253) return null;
+            const labels = hostname.split('.');
+            if (labels.length < 2) return null;
+            if (!labels.every(label => LABEL_PATTERN.test(label))) return null;
+            // An all-digit last label means an IP address, not a domain.
+            if (/^\d+$/.test(labels[labels.length - 1])) return null;
+            return hostname;
+        }
+
+        // ---- Requests --------------------------------------------------------
+        function isHttps(href) {
+            try {
+                return new URL(href).protocol === 'https:';
+            } catch (e) {
+                return false;
+            }
+        }
+
+        // Fetches JSON and gives up after REQUEST_TIMEOUT_MS. Rejects on network failure or timeout.
+        async function fetchJson(url, accept) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+            try {
+                const response = await fetch(url, {
+                    headers: accept ? { Accept: accept } : {},
+                    signal: controller.signal
+                });
+                let body = null;
+                if (response.ok) {
+                    try {
+                        body = await response.json();
+                    } catch (e) {
+                        body = null;
+                    }
+                }
+                return { status: response.status, body: body };
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+
+        function fetchRdap(url) {
+            return fetchJson(url, 'application/rdap+json');
+        }
+
+        // ---- Server list -----------------------------------------------------
+        function readStoredServers() {
+            try {
+                const stored = JSON.parse(localStorage.getItem(SERVERS_KEY));
+                if (stored && typeof stored.fetchedAt === 'number' &&
+                    stored.servers && typeof stored.servers === 'object' && !Array.isArray(stored.servers)) {
+                    return stored;
+                }
+            } catch (e) { /* junk in storage counts as no copy */ }
+            return null;
+        }
+
+        // Turns IANA's { services: [[tlds, urls], …] } into { tld: urls }.
+        function serversFromIana(data) {
+            const servers = {};
+            const services = data && Array.isArray(data.services) ? data.services : [];
+            services.forEach(service => {
+                if (!Array.isArray(service) || !Array.isArray(service[0]) || !Array.isArray(service[1])) return;
+                const urls = service[1].filter(url => typeof url === 'string');
+                service[0].forEach(tld => {
+                    if (typeof tld === 'string') servers[tld.toLowerCase()] = urls;
+                });
+            });
+            return servers;
+        }
+
+        async function loadServers() {
+            const stored = readStoredServers();
+            if (stored && Date.now() - stored.fetchedAt < SERVERS_MAX_AGE_MS) return stored.servers;
+            try {
+                const response = await fetchJson(SERVERS_URL);
+                const servers = serversFromIana(response.body);
+                if (!Object.keys(servers).length) throw new Error('Server list unreadable (' + response.status + ')');
+                try {
+                    localStorage.setItem(SERVERS_KEY, JSON.stringify({ fetchedAt: Date.now(), servers: servers }));
+                } catch (e) { /* private browsing, quota — the list still works for this page */ }
+                return servers;
+            } catch (e) {
+                if (stored) return stored.servers;
+                throw e;
+            }
+        }
+
+        function findServer(servers, name) {
+            const labels = name.split('.');
+            for (let i = 0; i < labels.length; i++) {
+                const tld = labels.slice(i).join('.');
+                if (!Object.prototype.hasOwnProperty.call(servers, tld)) continue;
+                const urls = Array.isArray(servers[tld]) ? servers[tld] : [];
+                const url = urls.find(isHttps);
+                if (!url) return null;
+                return { tld: tld, url: url.endsWith('/') ? url : url + '/' };
+            }
+            return null;
+        }
+
+        // ---- Lookup ----------------------------------------------------------
+        function failureMessage(status, name, host) {
+            if (status === 400) return 'The registry rejected ' + name + ' as not a valid domain';
+            if (status === 429) return 'The registry is rate limiting requests — try again shortly';
+            return 'The registry returned an error (' + status + ')';
+        }
+
+        function unreachableMessage(host) {
+            return 'Could not reach ' + host + ' — it may be down or may not allow browser requests';
+        }
+
+        function noRegistrationMessage(name) {
+            return 'No registration found for ' + name;
+        }
+
+        function hasRegistrationEvent(record) {
+            return Array.isArray(record.events) &&
+                record.events.some(event => event && event.eventAction === 'registration');
+        }
+
+        // The registrar's own RDAP record, as linked from the registry record.
+        function findRegistrarLink(record) {
+            const links = Array.isArray(record.links) ? record.links : [];
+            const link = links.find(l => l && l.rel === 'related' &&
+                typeof l.href === 'string' && isHttps(l.href) &&
+                typeof l.type === 'string' && l.type.includes('rdap'));
+            return link ? link.href : null;
+        }
+
+        // Asks the registry for `asked`, dropping leading labels until a registered domain answers.
+        async function lookupDomain(asked) {
+            const result = {
+                asked: asked, name: asked, state: 'error', message: null, note: null,
+                registry: null, registryHost: null,
+                registrar: null, registrarHost: null, registrarNote: null
+            };
+
+            let servers;
+            try {
+                servers = await loadServers();
+            } catch (e) {
+                result.message = unreachableMessage(new URL(SERVERS_URL).host);
+                return result;
+            }
+
+            const server = findServer(servers, asked);
+            if (!server) {
+                result.message = 'No RDAP server for .' + asked.split('.').pop();
+                return result;
+            }
+            const registryHost = new URL(server.url).host;
+
+            let name = asked;
+            let record = null;
+            while (!record) {
+                let response;
+                try {
+                    response = await fetchRdap(server.url + 'domain/' + name);
+                } catch (e) {
+                    result.message = unreachableMessage(registryHost);
+                    return result;
+                }
+                const shortened = name !== asked;
+
+                if (response.status === 200) {
+                    if (!response.body || typeof response.body !== 'object') {
+                        result.message = 'The registry sent a record that could not be read';
+                        return result;
+                    }
+                    // Shared suffixes such as co.uk answer 200 but were never registered.
+                    if (shortened && !hasRegistrationEvent(response.body)) {
+                        result.state = 'none';
+                        result.message = noRegistrationMessage(asked);
+                        return result;
+                    }
+                    record = response.body;
+                } else if (response.status === 404 || response.status === 400) {
+                    if (name.split('.').length > 2) {
+                        name = name.slice(name.indexOf('.') + 1);
+                    } else if (response.status === 404 || shortened) {
+                        result.state = 'none';
+                        result.message = noRegistrationMessage(asked);
+                        return result;
+                    } else {
+                        result.message = failureMessage(400, name, registryHost);
+                        return result;
+                    }
+                } else {
+                    result.message = failureMessage(response.status, name, registryHost);
+                    return result;
+                }
+            }
+
+            // Some registries answer a subdomain with the record of its registered domain.
+            const ldhName = typeof record.ldhName === 'string' ? record.ldhName.toLowerCase().replace(/\.$/, '') : '';
+            if (ldhName && ldhName !== name && cleanInput(ldhName) === ldhName) name = ldhName;
+
+            result.state = 'ok';
+            result.name = name;
+            result.registry = record;
+            result.registryHost = registryHost;
+            if (name !== asked) result.note = 'Showing ' + name + ', the registered domain for ' + asked;
+
+            const registrarUrl = findRegistrarLink(record);
+            if (registrarUrl) {
+                try {
+                    const response = await fetchRdap(registrarUrl);
+                    if (response.status === 200 && response.body && typeof response.body === 'object') {
+                        result.registrar = response.body;
+                        result.registrarHost = new URL(registrarUrl).host;
+                    }
+                } catch (e) { /* reported through registrarNote below */ }
+                if (!result.registrar) result.registrarNote = "The registrar's record could not be loaded";
+            }
+            return result;
+        }
+
+        // ---- Rendering -------------------------------------------------------
+        function textElement(tag, className, text) {
+            const el = document.createElement(tag);
+            if (className) el.className = className;
+            el.textContent = text;
+            return el;
+        }
+
+        function rawSection(title, record) {
+            const json = JSON.stringify(record, null, 2);
+            const details = document.createElement('details');
+            details.className = 'whois-raw';
+            details.appendChild(textElement('summary', '', title));
+
+            const body = document.createElement('div');
+            body.className = 'whois-raw-body';
+            const actions = document.createElement('div');
+            actions.className = 'whois-raw-actions';
+            const copy = textElement('button', 'small', 'Copy');
+            copy.setAttribute('aria-label', 'Copy ' + title.toLowerCase());
+            copy.addEventListener('click', () => copyText(json));
+            actions.appendChild(copy);
+            body.appendChild(actions);
+            body.appendChild(textElement('pre', '', json));
+            details.appendChild(body);
+            return details;
+        }
+
+        function renderResult(result) {
+            els.result.textContent = '';
+            if (result.state !== 'ok') {
+                els.result.appendChild(textElement('p', 'whois-message', result.message));
+                return;
+            }
+            if (result.note) els.result.appendChild(textElement('p', 'whois-note', result.note));
+            if (result.registrarNote) els.result.appendChild(textElement('p', 'whois-note', result.registrarNote));
+            els.result.appendChild(rawSection('Raw registry record', result.registry));
+            if (result.registrar) els.result.appendChild(rawSection('Raw registrar record', result.registrar));
+        }
+
+        // ---- The tool itself -------------------------------------------------
+        async function run() {
+            if (els.lookup.disabled) return;
+            const name = cleanInput(els.domain.value);
+            if (!name) {
+                showStatus('Enter a domain such as example.com', 'error');
+                return;
+            }
+            clearStatus();
+            els.lookup.disabled = true;
+            els.result.textContent = '';
+            els.result.appendChild(textElement('p', 'whois-message', 'Looking up ' + name + '…'));
+            try {
+                const result = await lookupDomain(name);
+                shownName = result.state === 'ok' ? result.name : result.asked;
+                renderResult(result);
+            } finally {
+                els.lookup.disabled = false;
+            }
+        }
+
+        // ---- Init ------------------------------------------------------------
+        function init() {
+            els.lookup.addEventListener('click', run);
+            document.getElementById('share').addEventListener('click', shareURL);
+            document.getElementById('clear').addEventListener('click', clearAll);
+            els.domain.addEventListener('keydown', event => {
+                if (event.key === 'Enter') run();
+            });
+            els.domain.focus();
+        }
+
+        init();
+    </script>
+</body>
+</html>
