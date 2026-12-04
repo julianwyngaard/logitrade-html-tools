@@ -863,21 +863,27 @@
                 record.events.some(event => event && event.eventAction === 'registration');
         }
 
-        // The names a lookup asks for, longest first: the asked name cut to the TLD's labels plus two,
-        // then each parent down to two labels, so no lookup makes more than about three requests.
+        // The names a lookup asks for, longest first: the asked name cut to the TLD's labels plus three
+        // (registries such as .au hold names like dpc.vic.gov.au), then each parent down to two labels,
+        // so no lookup makes more than three or four requests.
         function namesToTry(name, tld) {
             const labels = name.split('.');
-            const keep = tld.split('.').length + 2;
+            const keep = tld.split('.').length + 3;
             const names = [];
             for (let i = Math.max(0, labels.length - keep); i <= labels.length - 2; i++) names.push(labels.slice(i).join('.'));
             return names;
         }
 
+        // Leftmost labels of the shared suffixes registries sell names under, such as co.uk and com.au.
+        const CATEGORY_LABELS = new Set(['co', 'com', 'net', 'org', 'gov', 'edu', 'ac', 'mil', 'or', 'ne', 'go', 'gob', 'gouv',
+            'id', 'asn', 'ltd', 'plc', 'me', 'sch', 'nhs', 'police', 'nom', 'info', 'biz', 'int', 'nic']);
+
         // Whether a record answers for `asked`. A name the tool arrived at, by shortening or through the
-        // registry's own ldhName, must carry a registration event: shared suffixes such as co.uk answer
-        // with a record but were never registered.
+        // registry's own ldhName, is taken for a shared suffix such as co.uk (which answers with a record
+        // but was never registered) when its record has no registration event and its leftmost label is
+        // a category label. Some registries, such as .au, give no registration event for real domains.
         function registrationFound(asked, name, record) {
-            return name === asked || hasRegistrationEvent(record);
+            return name === asked || hasRegistrationEvent(record) || !CATEGORY_LABELS.has(name.split('.')[0]);
         }
 
         // The registrar's own RDAP record, as linked from the registry record.
