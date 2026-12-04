@@ -1,0 +1,49 @@
+# WHOIS Lookup
+
+Look up who registered a domain, when, and how it is set up, using RDAP (the official successor to WHOIS), straight from your browser.
+
+## Features
+
+- **Plain-English summary**: a one-line headline ("Registered 25 years ago with MarkMonitor Inc. Expires in 3 weeks.") above a table of registrar, registered, expires and updated dates, status, nameservers and DNSSEC (whether the domain's DNS is cryptographically signed)
+- **Expiry badge**: `Expires soon` when 30 days or fewer remain; `Expired` when the date has passed or the domain is in its redemption or pending-delete period (the last stages before a lapsed domain is released)
+- **Readable status**: standard codes such as `clientTransferProhibited` are shown as "Transfer locked"; hover to see the original codes
+- **Contacts**: registrant, administrative, technical, billing and abuse contacts, built field by field from the registrar's record first and the registry's record second; contacts with nothing left after redaction read "Redacted for privacy"
+- **Registry and registrar records**: the tool asks the registry, then follows its link to the registrar, which usually holds the fuller record; both raw records are shown underneath, untouched, with Copy buttons
+- **Subdomains**: `www.bbc.co.uk` is shortened until a registered domain answers, and the page says "Showing bbc.co.uk, the registered domain for www.bbc.co.uk"; a shared suffix such as `co.uk` is never shown as the answer
+- **Tabs**: hold up to 10 domains at once; paste several domains separated by spaces or commas to open a tab for each; looking up a domain that is already open looks it up again
+- **Compare**: with two or more tabs open, show every domain side by side in one table; Copy table gives tab-separated text that pastes into a spreadsheet
+- **Clear failure messages**: "No RDAP server for .de", "No registration found for …", rate limiting and unreachable servers are each named; "no registration found" never claims a domain is available
+- **DNS records link**: jumps to DNS Lookup for the same domain
+- **Shareable URLs**: one link carries every open domain, the selected one, and whether you were comparing
+
+## Usage
+
+1. Enter a domain (e.g. `example.com`), a URL or an email address; the tool reduces it to the domain
+2. Click **Look up** (or press Enter)
+3. Read the summary; open **Raw registry record** or **Raw registrar record** for every detail
+4. Look up more domains to add tabs; click a tab to switch, or `×` to close it. Left and Right arrow keys move between tabs
+5. Click **Compare** to see all open domains in one table; click a column heading or a tab to go back to that domain. A domain looked up while comparing joins the table as a new column
+6. Use **Share URL** to copy a link to the whole set; **Clear** closes every tab
+
+## URL Parameters
+
+- `?domains=` - comma-separated domains, in tab order (up to 10)
+- `?active=` - the selected domain; must be one of `domains`, otherwise the first is selected
+- `?view=compare` - open the compare view (needs at least two domains)
+
+Example: `?domains=google.com,github.com&active=github.com`
+
+Opening a link looks up only the selected domain (or every domain in compare view); the others load when you click them. Invalid names and duplicates are dropped. **Share URL** writes the address bar the first time; after that, while the address bar carries a query, it is kept up to date as you open, close and switch tabs.
+
+## Technical Notes
+
+- Lookups go straight from your browser to three places and nowhere else: IANA (`data.iana.org`, for the official list of which server answers for each top-level domain), the domain's registry, and the registrar the registry points to. No server of ours is involved.
+- Coverage depends on IANA's list. All generic top-level domains (`.com`, `.org`, `.dev`, `.ai` and so on) and many country domains (`.uk`, `.au`, `.fr`, `.nl`, `.ca`, `.br`, `.in`) are covered. Several country domains, including `.io`, `.de`, `.co`, `.me`, `.us`, `.eu`, `.jp` and `.cn`, had no RDAP server in the list on 2026-12-05, so they show "No RDAP server". A browser cannot use the old WHOIS protocol, so there is no fallback for them. The few registries that offer only plain `http://` are treated the same way, because a secure page cannot call them.
+- Contact details are usually redacted by registries and registrars for privacy; the abuse contact is often the only one shown in full.
+- Only domain names are stored in your browser: the open tabs, the selected one and the view, in localStorage key `whois-lookup-state`. Lookup results are always fetched fresh. IANA's server list is kept for 24 hours in `whois-lookup-servers`; Clear leaves it in place.
+- Each request gives up after 10 seconds. Compare runs at most three lookups at a time.
+- Record values are rendered as text, so a malicious registry record cannot inject markup. Only `https:` links from a record are followed.
+
+## Created
+
+2026-12-05 - Initial implementation

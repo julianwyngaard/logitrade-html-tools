@@ -135,6 +135,14 @@
       "category": "dev",
       "created": "2026-08-30",
       "updated": "2026-08-30"
+    },
+    {
+      "slug": "whois-lookup",
+      "name": "WHOIS Lookup",
+      "description": "Look up domain registration details (registrar, dates, status, nameservers, contacts) via RDAP, the successor to WHOIS. Shareable via URL.",
+      "category": "networking",
+      "created": "2026-12-05",
+      "updated": "2026-12-05"
     }
   ],
   "categories": {
