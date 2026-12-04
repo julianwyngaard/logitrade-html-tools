@@ -953,7 +953,9 @@
             if (days === 0) return 'today';
             const [earlier, later] = days > 0 ? [now, date] : [date, now];
             let months = (later.getUTCFullYear() - earlier.getUTCFullYear()) * 12 + later.getUTCMonth() - earlier.getUTCMonth();
-            if (later.getUTCDate() < earlier.getUTCDate()) months--;
+            // A day missing from the later month (29 Feb, the 31st) counts as reached on that month's last day.
+            const laterMonthDays = new Date(Date.UTC(later.getUTCFullYear(), later.getUTCMonth() + 1, 0)).getUTCDate();
+            if (later.getUTCDate() < Math.min(earlier.getUTCDate(), laterMonthDays)) months--;
 
             const span = Math.abs(days);
             let phrase;
@@ -971,20 +973,28 @@
             return days > 0 ? 'in ' + phrase : phrase + ' ago';
         }
 
-        // Every entity in a record, including nested ones: the abuse contact usually sits inside the registrar.
+        const ENTITY_DEPTH = 3;
+
+        function topEntities(record) {
+            return asArray(record.entities).filter(entity => entity && typeof entity === 'object');
+        }
+
+        // The entities in a record down to ENTITY_DEPTH levels: the abuse contact usually sits inside the registrar.
         function allEntities(record) {
             const found = [];
-            const walk = entities => asArray(entities).forEach(entity => {
-                if (!entity || typeof entity !== 'object') return;
+            const walk = (entities, depth) => entities.forEach(entity => {
                 found.push(entity);
-                walk(entity.entities);
+                if (depth < ENTITY_DEPTH) walk(topEntities(entity), depth + 1);
             });
-            walk(record.entities);
+            walk(topEntities(record), 1);
             return found;
         }
 
+        // The entity with `role`. Only the abuse contact may be nested; every other role belongs to the
+        // domain only at the top level, so a registrar's own staff are never shown as the domain's contacts.
         function findEntity(record, role) {
-            return allEntities(record).find(entity => asArray(entity.roles).includes(role)) || null;
+            const entities = role === 'abuse' ? allEntities(record) : topEntities(record);
+            return entities.find(entity => asArray(entity.roles).includes(role)) || null;
         }
 
         // A vCard value as one trimmed string; structured values (such as adr) join their non-empty parts.
@@ -1013,18 +1023,46 @@
             return fields;
         }
 
+        // Values registries put in place of withheld data; never shown as contact details.
+        const PLACEHOLDER_PATTERN = /redacted|data protected|gdpr masked|withheld|not disclosed/i;
+
+        // Name, organisation, email, phone and address of an entity with placeholders removed. A redacted
+        // entity (a remark about redaction and no real name, organisation or email) gives nothing at all.
+        function usableFields(entity) {
+            const fields = vcardFields(entity);
+            Object.keys(fields).forEach(key => {
+                if (fields[key] && PLACEHOLDER_PATTERN.test(fields[key])) fields[key] = null;
+            });
+            const redactionRemark = asArray(entity.remarks).some(remark => remark &&
+                [remark.title].concat(asArray(remark.description)).some(text => typeof text === 'string' && /redact/i.test(text)));
+            if (redactionRemark && !fields.name && !fields.org && !fields.email) {
+                Object.keys(fields).forEach(key => { fields[key] = null; });
+            }
+            return fields;
+        }
+
         // One contact from the entities for a role, in order of preference: each field takes the first
-        // value that is not redacted. The contact is redacted when no usable value is left.
+        // usable value. The contact is redacted when no usable value is left.
         function contactFrom(entities, role) {
             const fields = { name: null, org: null, email: null, phone: null, address: null };
             entities.forEach(entity => {
-                const values = vcardFields(entity);
+                const values = usableFields(entity);
                 Object.keys(fields).forEach(key => {
-                    if (!fields[key] && values[key] && !/redacted/i.test(values[key])) fields[key] = values[key];
+                    if (!fields[key] && values[key]) fields[key] = values[key];
                 });
             });
             const redacted = Object.values(fields).every(value => value === null);
             return Object.assign({ role: role, redacted: redacted }, fields);
+        }
+
+        // The entities a role's contact is built from: the registrar's and the registry's, field by field, only
+        // when they are the same party (the abuse desk, or a shared handle); otherwise the registrar's when it
+        // has anything usable, else the registry's, so two parties are never fused into one line.
+        function contactEntities(role, fromRegistrar, fromRegistry) {
+            if (!fromRegistrar || !fromRegistry) return [fromRegistrar || fromRegistry].filter(Boolean);
+            const handle = entity => typeof entity.handle === 'string' ? entity.handle.trim() : '';
+            if (role === 'abuse' || (handle(fromRegistrar) && handle(fromRegistrar) === handle(fromRegistry))) return [fromRegistrar, fromRegistry];
+            return [contactFrom([fromRegistrar], role).redacted ? fromRegistry : fromRegistrar];
         }
 
         // The registrar entity with a name, looking in the registry record first.
@@ -1117,24 +1155,26 @@
             const summary = {
                 name: result.name,
                 headline: '',
+                notes: [result.note, result.registrarNote].filter(Boolean),
                 expiry: null,
                 registrar: registrarFrom(records),
                 registered: preferRegistry(records, r => eventDate(r, 'registration')),
                 expires: preferRegistry(records, r => eventDate(r, 'expiration')),
                 updated: preferRegistry(records, r => eventDate(r, 'last changed')),
-                refreshed: preferRegistry(records, r => eventDate(r, 'last update of RDAP database')),
-                statuses: groupStatuses(preferRegistry(records, statusCodes)),
-                nameservers: preferRegistry(records, nameserverNames),
+                // "Registry data" means the registry's own value only.
+                refreshed: eventDate(records[0], 'last update of RDAP database'),
+                // One fixed order for every domain: statuses by label, nameservers as ns1, ns2 … ns10.
+                statuses: groupStatuses(preferRegistry(records, statusCodes)).sort((a, b) => a.label.localeCompare(b.label)),
+                nameservers: preferRegistry(records, nameserverNames).slice().sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
                 dnssec: preferRegistry(records, dnssecState),
                 contacts: [],
                 sources: []
             };
 
             CONTACT_ROLES.forEach(([role, label]) => {
-                // The registrar's values come first; the registry's fill the gaps.
-                const entities = [result.registrar, result.registry]
-                    .map(record => record && findEntity(record, role))
-                    .filter(Boolean);
+                const entities = contactEntities(role,
+                    result.registrar && findEntity(result.registrar, role),
+                    result.registry && findEntity(result.registry, role));
                 if (entities.length) summary.contacts.push(contactFrom(entities, label));
             });
 
@@ -1172,10 +1212,12 @@
             return rows;
         }
 
+        // A contact's values in one line; a value repeated in different case or punctuation shows once.
         function contactText(contact) {
             if (contact.redacted) return 'Redacted for privacy';
+            const key = value => value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
             return [contact.name, contact.org, contact.email, contact.phone, contact.address]
-                .filter((value, i, all) => value && all.indexOf(value) === i)
+                .filter((value, i, all) => value && all.findIndex(other => other && key(other) === key(value)) === i)
                 .join(' · ');
         }
 
@@ -1183,9 +1225,15 @@
             return 'Sources: ' + summary.sources.map(s => s.host + ' (' + s.kind + ')').join(' · ');
         }
 
+        // The readable name, followed by the ASCII form in brackets when the two differ.
+        function nameWithAscii(name) {
+            const readable = readableName(name);
+            return readable === name ? name : readable + ' (' + name + ')';
+        }
+
         // Plain text for Copy summary.
         function summaryText(summary) {
-            const lines = [summary.name, summary.headline, ''];
+            const lines = [nameWithAscii(summary.name)].concat(summary.notes, [summary.headline, '']);
             summaryRows(summary).forEach(row => {
                 lines.push(row.label + ': ' + row.values.map(v => v.text).join(row.list ? ', ' : ' · '));
             });
