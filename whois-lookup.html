@@ -172,6 +172,7 @@
         .whois-tab-marker {
             display: inline-block;
             width: 1ch;
+            margin-left: 0.2rem;
             text-align: left;
         }
 
@@ -197,6 +198,10 @@
             border-style: dashed;
         }
 
+        .whois-tab-idle .chip:hover {
+            background: var(--surface-hover);
+        }
+
         .whois-tab-failed .chip {
             color: var(--err-ink);
         }
@@ -209,12 +214,20 @@
         }
 
         .whois-tab-selected .whois-tab-close {
-            border-left-color: rgba(255, 255, 255, 0.45);
+            border-left-color: color-mix(in srgb, var(--surface) 45%, var(--primary));
         }
 
         .whois-tab-close:hover {
             color: var(--err-ink);
             background: var(--err-bg);
+        }
+
+        /* The selected pill darkens on hover, as the selected segmented button does. */
+        .whois-tab-selected .chip:hover,
+        .whois-tab-selected .whois-tab-close:hover {
+            color: #fff;
+            background: var(--primary-dark);
+            border-color: var(--primary-dark);
         }
 
         @media (max-width: 640px) {
@@ -248,7 +261,7 @@
     </div>
 
     <main>
-        <div id="tabs" class="whois-tabs" role="tablist" aria-label="Open domains" hidden></div>
+        <div id="tabs" class="whois-tabs" role="group" aria-label="Open domains" hidden></div>
         <div id="result"></div>
     </main>
 
@@ -364,7 +377,12 @@
         }
 
         // ---- Persistence -----------------------------------------------------
+        // Saves the tabs to localStorage, and to the address bar when it already holds a shared set.
         function saveState() {
+            if (location.search) {
+                const qs = buildQuery();
+                history.replaceState({}, '', qs ? '?' + qs : location.pathname);
+            }
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify({
                     domains: state.tabs.map(tab => tab.name),
@@ -1099,11 +1117,12 @@
             }
         }
 
+        // The marker is drawn after the name; `spoken` says the same in words for screen readers and tooltips.
         const TAB_STATES = {
-            idle: { marker: '', title: 'Not looked up yet' },
-            loading: { marker: '…', title: 'Looking up…' },
-            failed: { marker: '!', title: 'Lookup failed' },
-            done: { marker: '', title: '' }
+            idle: { marker: '', spoken: 'not loaded yet' },
+            loading: { marker: '…', spoken: 'loading' },
+            failed: { marker: '!', spoken: 'lookup failed' },
+            done: { marker: '', spoken: '' }
         };
 
         function tabState(tab) {
@@ -1112,20 +1131,21 @@
         }
 
         function tabButtons() {
-            return Array.from(els.tabs.querySelectorAll('[role="tab"]'));
+            return Array.from(els.tabs.querySelectorAll('[aria-pressed]'));
         }
 
         // Focuses the tab at `index`, or the last one when fewer are left; the input when none are.
         function focusTabAt(index) {
             const buttons = tabButtons();
-            if (buttons.length) buttons[Math.min(index, buttons.length - 1)].focus();
+            if (buttons.length) buttons[Math.max(0, Math.min(index, buttons.length - 1))].focus();
             else els.domain.focus();
         }
 
         function renderTabs() {
-            // Rebuilding the row would drop keyboard focus, so note which control had it.
+            // Rebuilding the row would drop keyboard focus, so note which domain and which of its buttons had it.
             const wrappers = Array.from(els.tabs.children);
             const focusIndex = wrappers.findIndex(wrapper => wrapper.contains(document.activeElement));
+            const focusName = focusIndex >= 0 ? wrappers[focusIndex].dataset.name : null;
             const focusClose = focusIndex >= 0 && document.activeElement.classList.contains('whois-tab-close');
 
             els.tabs.textContent = '';
@@ -1135,29 +1155,31 @@
                 const look = tabState(tab);
                 const wrapper = document.createElement('div');
                 wrapper.className = 'whois-tab whois-tab-' + look + (selected ? ' whois-tab-selected' : '');
+                wrapper.dataset.name = tab.name;
 
                 const button = textElement('button', 'chip', tab.name);
-                button.appendChild(textElement('span', 'whois-tab-marker', TAB_STATES[look].marker));
-                button.setAttribute('role', 'tab');
-                button.setAttribute('aria-selected', String(selected));
-                if (TAB_STATES[look].title) button.title = TAB_STATES[look].title;
+                const marker = textElement('span', 'whois-tab-marker', TAB_STATES[look].marker);
+                marker.setAttribute('aria-hidden', 'true');
+                button.appendChild(marker);
+                button.setAttribute('aria-pressed', String(selected));
+                const spoken = TAB_STATES[look].spoken;
+                button.setAttribute('aria-label', spoken ? tab.name + ', ' + spoken : tab.name);
+                if (spoken) button.title = spoken.charAt(0).toUpperCase() + spoken.slice(1);
                 button.addEventListener('click', () => selectTab(tab.name));
 
                 const close = textElement('button', 'whois-tab-close', '×');
                 close.setAttribute('aria-label', 'Close ' + tab.name);
-                close.addEventListener('click', () => {
-                    const index = state.tabs.indexOf(tab);
-                    closeTab(tab.name);
-                    focusTabAt(index);
-                });
+                close.addEventListener('click', () => focusTabAt(closeTab(tab.name)));
 
                 wrapper.appendChild(button);
                 wrapper.appendChild(close);
                 els.tabs.appendChild(wrapper);
             });
 
-            if (focusIndex >= 0 && els.tabs.children.length) {
-                const wrapper = els.tabs.children[Math.min(focusIndex, els.tabs.children.length - 1)];
+            const rebuilt = Array.from(els.tabs.children);
+            if (focusIndex >= 0 && rebuilt.length) {
+                // The same domain if it is still open, otherwise whichever tab now sits in its place.
+                const wrapper = rebuilt.find(w => w.dataset.name === focusName) || rebuilt[Math.min(focusIndex, rebuilt.length - 1)];
                 wrapper.children[focusClose ? 1 : 0].focus();
             }
         }
@@ -1194,29 +1216,36 @@
 
         function selectTab(name) {
             if (!findTab(name)) return;
+            els.domain.value = name;
+            // Already on screen: redrawing would close any raw record the user has opened.
+            if (state.active === name && state.view === 'single') {
+                fetchTab(name);
+                return;
+            }
             state.active = name;
             state.view = 'single';
-            els.domain.value = name;
             saveState();
             render();
             fetchTab(name);
         }
 
+        // Returns the position the tab had, so the caller can move focus to the tab now in its place.
         function closeTab(name) {
             const index = state.tabs.findIndex(tab => tab.name === name);
-            if (index < 0) return;
+            if (index < 0) return index;
             state.tabs.splice(index, 1);
             if (state.active === name) {
                 const neighbour = state.tabs[index] || state.tabs[index - 1];
                 if (neighbour) {
                     selectTab(neighbour.name);
-                    return;
+                    return index;
                 }
                 state.active = null;
                 els.domain.value = '';
             }
             saveState();
             render();
+            return index;
         }
 
         // Looks the tab up unless it already has a result (`force` looks it up again) or is loading.
