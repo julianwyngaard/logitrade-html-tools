@@ -283,17 +283,57 @@
             border-color: var(--primary-dark);
         }
 
-        /* Fixed layout gives every domain column the same width whatever it holds, so columns
-           keep their place as results arrive; past the minimum widths the table scrolls sideways. */
-        .whois-compare-table {
+        .whois-compare {
             --whois-label-width: 8rem;
             --whois-column-width: 10rem;
-            table-layout: fixed;
+        }
+
+        /* Every domain column is at least the minimum width and grows to fit its longest value;
+           past the page width the table scrolls sideways. */
+        .whois-compare-table {
             min-width: calc(var(--whois-label-width) + var(--whois-columns) * var(--whois-column-width));
         }
 
+        /* Both width and min-width, as the table may otherwise narrow the label column under the left fade. */
         .whois-compare-corner {
             width: var(--whois-label-width);
+            min-width: var(--whois-label-width);
+        }
+
+        .whois-compare-table th[scope="col"] {
+            min-width: var(--whois-column-width);
+        }
+
+        /* Fades along the edges show that more columns are hidden; the left one starts past the sticky labels. */
+        .whois-compare-frame {
+            position: relative;
+        }
+
+        .whois-compare-frame::before,
+        .whois-compare-frame::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            z-index: 2;
+            width: 2rem;
+            pointer-events: none;
+            opacity: 0;
+        }
+
+        .whois-compare-frame::before {
+            left: var(--whois-label-width);
+            background: linear-gradient(to right, var(--surface), transparent);
+        }
+
+        .whois-compare-frame::after {
+            right: 0;
+            background: linear-gradient(to left, var(--surface), transparent);
+        }
+
+        .whois-compare-frame.whois-fade-left::before,
+        .whois-compare-frame.whois-fade-right::after {
+            opacity: 1;
         }
 
         /* The row labels stay in view while the domain columns scroll under them. */
@@ -321,9 +361,18 @@
             vertical-align: baseline;
         }
 
+        /* Values never wrap inside themselves: one per line, and the column grows instead. */
         .whois-compare-table td {
+            white-space: pre;
+        }
+
+        /* Names may wrap between words, never inside one. */
+        .whois-compare-table td.whois-compare-wraps {
             white-space: pre-line;
-            overflow-wrap: anywhere;
+        }
+
+        .whois-compare-table td.whois-compare-empty {
+            color: var(--muted);
         }
 
         .whois-compare-table td .badge {
@@ -331,11 +380,23 @@
             white-space: nowrap;
         }
 
-        /* The message spans down to the card's edge, which needs no rule of its own. */
+        /* The message spans down to the card's edge, which needs no rule of its own,
+           and wraps within the minimum column width. */
         .whois-compare-table td.whois-compare-message {
+            width: var(--whois-column-width);
             vertical-align: top;
+            white-space: normal;
+            overflow-wrap: anywhere;
             color: var(--muted);
             border-bottom: none;
+        }
+
+        .whois-compare-message button {
+            margin-top: 0.5rem;
+        }
+
+        .whois-compare-table th .badge {
+            margin-left: 0.35rem;
         }
 
         .whois-compare-domain {
@@ -361,7 +422,7 @@
                 min-height: 2.25rem;
             }
 
-            .whois-compare-table {
+            .whois-compare {
                 --whois-label-width: 7rem;
                 --whois-column-width: 9.5rem;
             }
@@ -1488,12 +1549,20 @@
             return tab.status === 'done' && tab.result.state === 'ok' ? summarise(tab.result, now) : null;
         }
 
+        // Rows whose values are names, which may wrap between words; every other value stays on one line.
+        const WRAPPING_LABELS = ['Registrar', 'Registrant'];
+
+        // The note of a column whose registrar record could not be loaded, or null.
+        function partialNote(tab) {
+            return tab.status === 'done' && tab.result.state === 'ok' ? tab.result.registrarNote : null;
+        }
+
         // A tab's cells, one per COMPARE_LABELS entry, with several values on separate lines.
-        // Without a registration the first cell says why and the rest stay empty.
+        // Without a registration the first cell says why (or that its lookup is queued or running) and the rest stay empty.
         function compareColumn(tab, summary) {
             const cells = COMPARE_LABELS.map(() => '');
             if (!summary) {
-                cells[0] = tab.status === 'done' ? tab.result.message : 'Loading…';
+                cells[0] = tab.status === 'done' ? tab.result.message : tab.status === 'loading' ? 'Loading…' : 'Waiting…';
                 return cells;
             }
             summaryRows(summary).forEach(row => {
@@ -1520,7 +1589,7 @@
         // values are replaced too, so no value can break the grid.
         function compareText(tabs) {
             const flatten = text => text.replace(/\t/g, ' ').replace(/\r\n|\r|\n/g, ', ');
-            const lines = [[''].concat(tabs.map(tab => tab.name)).join('\t')];
+            const lines = [[''].concat(tabs.map(tab => readableName(tab.name) + (partialNote(tab) ? ' (partial)' : ''))).join('\t')];
             compareRows(tabs).forEach(row => lines.push([row.label].concat(row.cells).map(flatten).join('\t')));
             return lines.join('\n');
         }
@@ -1542,8 +1611,12 @@
             header.appendChild(copy);
             card.appendChild(header);
 
+            // The frame carries the fades that show more columns are hidden to either side.
+            const frame = document.createElement('div');
+            frame.className = 'whois-compare-frame';
             const scroller = document.createElement('div');
             scroller.className = 'scroll-x';
+            scroller.addEventListener('scroll', () => updateScrollFades(card));
             const table = document.createElement('table');
             table.className = 'whois-compare-table';
             table.setAttribute('aria-labelledby', 'compare-title');
@@ -1554,7 +1627,9 @@
             names.forEach(name => {
                 const th = document.createElement('th');
                 th.scope = 'col';
-                const open = textElement('button', 'whois-compare-domain', name);
+                th.dataset.name = name;
+                const open = textElement('button', 'whois-compare-domain', readableName(name));
+                if (open.textContent !== name) open.title = name;
                 // The table goes away, so focus moves to the domain's pill.
                 open.addEventListener('click', () => {
                     selectTab(name);
@@ -1566,8 +1641,36 @@
 
             table.createTBody();
             scroller.appendChild(table);
-            card.appendChild(scroller);
+            frame.appendChild(scroller);
+            card.appendChild(frame);
             return card;
+        }
+
+        // Shows the left fade once scrolled away from the start and the right one until scrolled to the end.
+        function updateScrollFades(card) {
+            const frame = card.querySelector('.whois-compare-frame');
+            const scroller = frame.querySelector('.scroll-x');
+            const hidden = scroller.scrollWidth - scroller.clientWidth;
+            frame.classList.toggle('whois-fade-left', scroller.scrollLeft > 1);
+            frame.classList.toggle('whois-fade-right', scroller.scrollLeft < hidden - 1);
+        }
+
+        // Marks each heading whose registrar record failed with a Partial badge, and says so in its button's name.
+        function markPartialColumns(card) {
+            card.querySelectorAll('thead th[scope="col"]').forEach(th => {
+                const note = partialNote(findTab(th.dataset.name));
+                const button = th.querySelector('button');
+                const badge = th.querySelector('.badge');
+                if (badge) badge.remove();
+                if (!note) {
+                    button.removeAttribute('aria-label');
+                    return;
+                }
+                const partial = textElement('span', 'badge warn', 'Partial');
+                partial.title = note;
+                th.appendChild(partial);
+                button.setAttribute('aria-label', button.textContent + ', partial: ' + note);
+            });
         }
 
         // Redraws the table body inside a lasting frame, so keyboard focus and sideways scrolling survive
@@ -1596,17 +1699,26 @@
                     const summary = summaries[column];
                     if (!summary) {
                         if (i > 0) return;
+                        const tab = state.tabs[column];
                         const message = textElement('td', 'whois-compare-message', cells[0]);
                         message.rowSpan = COMPARE_LABELS.length;
+                        if (tab.status === 'done' && tab.result.state === 'error' && tab.result.retryable !== false) {
+                            message.appendChild(document.createElement('br'));
+                            message.appendChild(retryButton(tab.name));
+                        }
                         row.appendChild(message);
                         return;
                     }
-                    const cell = textElement('td', '', cells[i]);
+                    // An empty fact shows a muted dash; Copy table keeps it empty.
+                    const cell = textElement('td', cells[i] ? '' : 'whois-compare-empty', cells[i] || '—');
+                    if (WRAPPING_LABELS.includes(label)) cell.classList.add('whois-compare-wraps');
                     const badge = label === 'Expires' && expiryBadge(summary);
                     if (badge) cell.appendChild(badge);
                     row.appendChild(cell);
                 });
             });
+            markPartialColumns(card);
+            updateScrollFades(card);
         }
 
         // The marker is drawn after the name; `spoken` says the same in words for screen readers and tooltips.
@@ -1916,6 +2028,10 @@
             document.getElementById('clear').addEventListener('click', clearAll);
             els.compare.addEventListener('click', toggleCompare);
             els.tabs.addEventListener('keydown', moveTabFocus);
+            window.addEventListener('resize', () => {
+                const card = els.result.querySelector('.whois-compare');
+                if (card) updateScrollFades(card);
+            });
             els.domain.addEventListener('keydown', event => {
                 if (event.key === 'Enter') run();
             });
