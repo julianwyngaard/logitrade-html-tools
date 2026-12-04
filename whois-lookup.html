@@ -46,7 +46,8 @@
             white-space: pre-wrap;
             word-break: break-word;
         }
-        .whois-summary-name {
+        .whois-summary-name,
+        .whois-compare-title {
             margin: 0;
             font-size: 1rem;
             font-weight: 600;
@@ -230,10 +231,102 @@
             border-color: var(--primary-dark);
         }
 
+        .whois-compare-button {
+            margin-left: auto;
+            padding: 0.3rem 0.9rem;
+            font-size: 0.8rem;
+            border-radius: var(--radius-pill);
+        }
+
+        .whois-compare-button[aria-pressed="true"] {
+            color: #fff;
+            background: var(--primary);
+            border-color: var(--primary);
+        }
+
+        .whois-compare-button[aria-pressed="true"]:hover {
+            background: var(--primary-dark);
+            border-color: var(--primary-dark);
+        }
+
+        /* Fixed layout gives every domain column the same width whatever it holds, so columns
+           keep their place as results arrive; past the minimum widths the table scrolls sideways. */
+        .whois-compare-table {
+            --whois-label-width: 8rem;
+            --whois-column-width: 10rem;
+            table-layout: fixed;
+            min-width: calc(var(--whois-label-width) + var(--whois-columns) * var(--whois-column-width));
+        }
+
+        .whois-compare-corner {
+            width: var(--whois-label-width);
+        }
+
+        /* The row labels stay in view while the domain columns scroll under them. */
+        .whois-compare-corner,
+        .whois-compare-table th[scope="row"] {
+            position: sticky;
+            left: 0;
+            z-index: 1;
+            background: var(--surface);
+            box-shadow: inset -1px 0 var(--line);
+        }
+
+        /* tools.css drops the last row's rule; the heading row keeps it to separate it from the facts. */
+        .whois-compare-table thead td {
+            border-bottom: 1px solid var(--line);
+        }
+
+        .whois-compare-table tbody tr:last-child th {
+            border-bottom: none;
+        }
+
+        /* Labels are smaller than values, so rows line up on the first line of text rather than the top. */
+        .whois-compare-table tbody th,
+        .whois-compare-table td {
+            vertical-align: baseline;
+        }
+
+        .whois-compare-table td {
+            white-space: pre-line;
+            overflow-wrap: anywhere;
+        }
+
+        .whois-compare-table td .badge {
+            margin-left: 0.35rem;
+            white-space: nowrap;
+        }
+
+        .whois-compare-table td.whois-compare-message {
+            color: var(--muted);
+        }
+
+        .whois-compare-domain {
+            padding: 0;
+            font-size: 0.9rem;
+            font-weight: 600;
+            text-align: left;
+            color: var(--primary);
+            background: none;
+            border: none;
+            overflow-wrap: anywhere;
+        }
+
+        .whois-compare-domain:hover {
+            background: none;
+            text-decoration: underline;
+        }
+
         @media (max-width: 640px) {
             .whois-tab .chip,
-            .whois-tab-close {
+            .whois-tab-close,
+            .whois-compare-button {
                 min-height: 2.25rem;
+            }
+
+            .whois-compare-table {
+                --whois-label-width: 7rem;
+                --whois-column-width: 9.5rem;
             }
 
             .whois-fact {
@@ -261,7 +354,9 @@
     </div>
 
     <main>
-        <div id="tabs" class="whois-tabs" role="group" aria-label="Open domains" hidden></div>
+        <div id="tabs" class="whois-tabs" role="group" aria-label="Open domains" hidden>
+            <button id="compare" class="whois-compare-button" aria-pressed="false" hidden>Compare</button>
+        </div>
         <div id="result"></div>
     </main>
 
@@ -284,16 +379,19 @@
         const MAX_URL_LENGTH = 1500;
         const REQUEST_TIMEOUT_MS = 10000;
         const EXPIRY_WARNING_DAYS = 30;
+        const COMPARE_CONCURRENCY = 3;
 
         const els = {
             domain: document.getElementById('domain'),
             lookup: document.getElementById('lookup'),
             tabs: document.getElementById('tabs'),
+            compare: document.getElementById('compare'),
             result: document.getElementById('result'),
             status: document.getElementById('status')
         };
 
-        // The open domains in tab order, each with its lookup status and result; `active` names the selected one.
+        // The open domains in tab order, each with its lookup status and result; `active` names the selected one,
+        // and is kept while comparing so leaving compare returns to it.
         const state = {
             tabs: [],
             active: null,
@@ -931,8 +1029,9 @@
         function summaryRows(summary) {
             const rows = [];
             if (summary.registrar) {
-                const iana = summary.registrar.ianaId ? ' · IANA ID ' + summary.registrar.ianaId : '';
-                rows.push({ label: 'Registrar', values: [{ text: summary.registrar.name + iana }] });
+                const values = [{ text: summary.registrar.name }];
+                if (summary.registrar.ianaId) values.push({ text: 'IANA ID ' + summary.registrar.ianaId });
+                rows.push({ label: 'Registrar', values: values });
             }
             [['Registered', summary.registered], ['Expires', summary.expires], ['Updated', summary.updated]].forEach(([label, date]) => {
                 if (date) rows.push({ label: label, values: [{ text: formatDate(date), title: date.toISOString(), date: date }] });
@@ -1000,6 +1099,13 @@
             return details;
         }
 
+        // The badge for an expiry worth flagging, or null.
+        function expiryBadge(summary) {
+            if (summary.expiry === 'soon') return textElement('span', 'badge warn', 'Expires soon');
+            if (summary.expiry === 'expired') return textElement('span', 'badge err', 'Expired');
+            return null;
+        }
+
         // One label/value row; `data-row` names it for checks and later views.
         function factRow(label, className) {
             const row = document.createElement('div');
@@ -1027,8 +1133,8 @@
             const body = document.createElement('div');
             body.className = 'card-body';
             const headline = textElement('p', 'whois-headline', summary.headline);
-            if (summary.expiry === 'soon') headline.appendChild(textElement('span', 'badge warn', 'Expires soon'));
-            if (summary.expiry === 'expired') headline.appendChild(textElement('span', 'badge err', 'Expired'));
+            const badge = expiryBadge(summary);
+            if (badge) headline.appendChild(badge);
             body.appendChild(headline);
 
             const facts = document.createElement('dl');
@@ -1117,6 +1223,123 @@
             }
         }
 
+        // ---- Compare ---------------------------------------------------------
+        const COMPARE_LABELS = ['Registrar', 'Registered', 'Expires', 'Updated', 'Status', 'Nameservers', 'DNSSEC', 'Registrant'];
+
+        // The summary behind a compare column, or null while the tab has no registration to show.
+        function columnSummary(tab, now) {
+            return tab.status === 'done' && tab.result.state === 'ok' ? summarise(tab.result, now) : null;
+        }
+
+        // A tab's cells, one per COMPARE_LABELS entry, with several values on separate lines.
+        // Without a registration the first cell says why and the rest stay empty.
+        function compareColumn(tab, summary) {
+            const cells = COMPARE_LABELS.map(() => '');
+            if (!summary) {
+                cells[0] = tab.status === 'done' ? tab.result.message : 'Loading…';
+                return cells;
+            }
+            summaryRows(summary).forEach(row => {
+                const i = COMPARE_LABELS.indexOf(row.label);
+                if (i >= 0) cells[i] = row.values.map(v => v.text).join('\n');
+            });
+            const registrant = summary.contacts.find(contact => contact.role === 'Registrant');
+            if (registrant) {
+                cells[COMPARE_LABELS.indexOf('Registrant')] = registrant.redacted ? 'Redacted' : registrant.name || registrant.org || '';
+            }
+            return cells;
+        }
+
+        function compareRows(tabs) {
+            const now = new Date();
+            const columns = tabs.map(tab => compareColumn(tab, columnSummary(tab, now)));
+            return COMPARE_LABELS.map((label, i) => ({ label: label, cells: columns.map(cells => cells[i]) }));
+        }
+
+        // Tab-separated text that pastes into a spreadsheet as a grid: a header row of names, then
+        // one line per row, with several values in a cell joined by commas.
+        function compareText(tabs) {
+            const flatten = text => text.replace(/\t/g, ' ').replace(/\n/g, ', ');
+            const lines = [[''].concat(tabs.map(tab => tab.name)).join('\t')];
+            compareRows(tabs).forEach(row => lines.push([row.label].concat(row.cells).map(flatten).join('\t')));
+            return lines.join('\n');
+        }
+
+        // The table's frame: a heading button per domain and an empty cell per fact, filled by renderCompare.
+        function compareCard(names) {
+            const card = document.createElement('section');
+            card.className = 'card whois-compare';
+            card.dataset.names = names.join(',');
+
+            const header = document.createElement('div');
+            header.className = 'card-header';
+            header.appendChild(textElement('h2', 'whois-compare-title', 'Compare'));
+            header.appendChild(textElement('span', 'spacer', ''));
+            const copy = textElement('button', 'small', 'Copy table');
+            copy.addEventListener('click', () => copyText(compareText(state.tabs)));
+            header.appendChild(copy);
+            card.appendChild(header);
+
+            const scroller = document.createElement('div');
+            scroller.className = 'scroll-x';
+            const table = document.createElement('table');
+            table.className = 'whois-compare-table';
+            table.style.setProperty('--whois-columns', names.length);
+
+            const headRow = table.createTHead().insertRow();
+            headRow.appendChild(textElement('td', 'whois-compare-corner', ''));
+            names.forEach(name => {
+                const th = document.createElement('th');
+                th.scope = 'col';
+                const open = textElement('button', 'whois-compare-domain', name);
+                // The table goes away, so focus moves to the domain's pill.
+                open.addEventListener('click', () => {
+                    selectTab(name);
+                    focusTabAt(state.tabs.findIndex(tab => tab.name === name));
+                });
+                th.appendChild(open);
+                headRow.appendChild(th);
+            });
+
+            const body = table.createTBody();
+            COMPARE_LABELS.forEach(label => {
+                const row = body.insertRow();
+                row.dataset.row = label;
+                const th = textElement('th', '', label);
+                th.scope = 'row';
+                row.appendChild(th);
+                names.forEach(() => row.insertCell());
+            });
+
+            scroller.appendChild(table);
+            card.appendChild(scroller);
+            return card;
+        }
+
+        // Fills the compare table in place, so keyboard focus and sideways scrolling survive as columns
+        // arrive; the frame is rebuilt only when the open domains change.
+        function renderCompare() {
+            const names = state.tabs.map(tab => tab.name);
+            let card = els.result.querySelector('.whois-compare');
+            if (!card || card.dataset.names !== names.join(',')) {
+                els.result.textContent = '';
+                card = compareCard(names);
+                els.result.appendChild(card);
+            }
+            const rows = card.querySelector('tbody').rows;
+            const now = new Date();
+            state.tabs.forEach((tab, column) => {
+                const summary = columnSummary(tab, now);
+                compareColumn(tab, summary).forEach((text, i) => {
+                    const cell = rows[i].cells[column + 1];
+                    cell.textContent = text;
+                    cell.className = summary ? '' : 'whois-compare-message';
+                });
+                const badge = summary && expiryBadge(summary);
+                if (badge) rows[COMPARE_LABELS.indexOf('Expires')].cells[column + 1].appendChild(badge);
+            });
+        }
+
         // The marker is drawn after the name; `spoken` says the same in words for screen readers and tooltips.
         const TAB_STATES = {
             idle: { marker: '', spoken: 'not loaded yet' },
@@ -1131,7 +1354,7 @@
         }
 
         function tabButtons() {
-            return Array.from(els.tabs.querySelectorAll('[aria-pressed]'));
+            return Array.from(els.tabs.querySelectorAll('.whois-tab .chip'));
         }
 
         // Focuses the tab at `index`, or the last one when fewer are left; the input when none are.
@@ -1143,15 +1366,19 @@
 
         function renderTabs() {
             // Rebuilding the row would drop keyboard focus, so note which domain and which of its buttons had it.
-            const wrappers = Array.from(els.tabs.children);
+            const wrappers = Array.from(els.tabs.querySelectorAll('.whois-tab'));
             const focusIndex = wrappers.findIndex(wrapper => wrapper.contains(document.activeElement));
             const focusName = focusIndex >= 0 ? wrappers[focusIndex].dataset.name : null;
             const focusClose = focusIndex >= 0 && document.activeElement.classList.contains('whois-tab-close');
 
-            els.tabs.textContent = '';
+            // The Compare button stays in place at the end of the row; only the domain pills are rebuilt.
+            wrappers.forEach(wrapper => wrapper.remove());
             els.tabs.hidden = !state.tabs.length;
+            els.compare.hidden = state.tabs.length < 2;
+            els.compare.setAttribute('aria-pressed', String(state.view === 'compare'));
             state.tabs.forEach(tab => {
-                const selected = tab.name === state.active;
+                // While comparing no single domain is selected.
+                const selected = state.view === 'single' && tab.name === state.active;
                 const look = tabState(tab);
                 const wrapper = document.createElement('div');
                 wrapper.className = 'whois-tab whois-tab-' + look + (selected ? ' whois-tab-selected' : '');
@@ -1173,10 +1400,10 @@
 
                 wrapper.appendChild(button);
                 wrapper.appendChild(close);
-                els.tabs.appendChild(wrapper);
+                els.tabs.insertBefore(wrapper, els.compare);
             });
 
-            const rebuilt = Array.from(els.tabs.children);
+            const rebuilt = Array.from(els.tabs.querySelectorAll('.whois-tab'));
             if (focusIndex >= 0 && rebuilt.length) {
                 // The same domain if it is still open, otherwise whichever tab now sits in its place.
                 const wrapper = rebuilt.find(w => w.dataset.name === focusName) || rebuilt[Math.min(focusIndex, rebuilt.length - 1)];
@@ -1186,7 +1413,8 @@
 
         function render() {
             renderTabs();
-            renderActive();
+            if (state.view === 'compare') renderCompare();
+            else renderActive();
         }
 
         // ---- Tabs ------------------------------------------------------------
@@ -1236,16 +1464,41 @@
             state.tabs.splice(index, 1);
             if (state.active === name) {
                 const neighbour = state.tabs[index] || state.tabs[index - 1];
-                if (neighbour) {
-                    selectTab(neighbour.name);
-                    return index;
-                }
-                state.active = null;
-                els.domain.value = '';
+                state.active = neighbour ? neighbour.name : null;
+                els.domain.value = state.active || '';
             }
+            // One tab is nothing to compare: show it on its own.
+            if (state.tabs.length < 2) state.view = 'single';
             saveState();
             render();
+            if (state.view === 'single') fetchTab(state.active);
             return index;
+        }
+
+        // Shows every open tab side by side and looks up the ones not fetched yet.
+        function showCompare() {
+            if (state.tabs.length < 2) return;
+            state.view = 'compare';
+            saveState();
+            render();
+            fetchCompareColumns();
+        }
+
+        // Pressing Compare again returns to the domain that was selected before.
+        function toggleCompare() {
+            if (state.view === 'compare') selectTab(state.active);
+            else showCompare();
+        }
+
+        // Lookups in flight, including those of tabs closed since they started.
+        let runningLookups = 0;
+
+        // Starts lookups for tabs not fetched yet, in tab order, keeping at most COMPARE_CONCURRENCY running.
+        function fetchCompareColumns() {
+            if (state.view !== 'compare') return;
+            state.tabs.forEach(tab => {
+                if (tab.status === 'idle' && runningLookups < COMPARE_CONCURRENCY) fetchTab(tab.name);
+            });
         }
 
         // Looks the tab up unless it already has a result (`force` looks it up again) or is loading.
@@ -1253,6 +1506,7 @@
             const tab = findTab(name);
             if (!tab || tab.status === 'loading' || (tab.status === 'done' && !force)) return;
             tab.status = 'loading';
+            runningLookups++;
             renderTabChange(tab);
             let result;
             try {
@@ -1260,9 +1514,11 @@
             } catch (e) {
                 result = failedResult(tab.name, 'The lookup could not be completed — try again');
             }
+            runningLookups--;
             // Closed or cleared while the lookup ran: nobody wants this result.
-            if (!state.tabs.includes(tab)) return;
-            storeResult(tab, result);
+            if (state.tabs.includes(tab)) storeResult(tab, result);
+            // The finished lookup frees a place for the next compare column.
+            fetchCompareColumns();
         }
 
         // Stores a finished lookup. The screen changes only when it lands in the selected tab.
@@ -1274,6 +1530,7 @@
                     // The registered domain is already open in its own tab: keep that one.
                     state.tabs.splice(state.tabs.indexOf(tab), 1);
                     target = existing;
+                    if (state.tabs.length < 2) state.view = 'single';
                 }
                 if (state.active === tab.name) {
                     state.active = result.name;
@@ -1290,10 +1547,11 @@
             renderTabChange(target);
         }
 
-        // Redraws the row, and the result area too when `tab` is the selected one.
+        // Redraws the row, and the result area too when it shows `tab`.
         function renderTabChange(tab) {
             renderTabs();
-            if (state.active === tab.name) renderActive();
+            if (state.view === 'compare') renderCompare();
+            else if (state.active === tab.name) renderActive();
         }
 
         // ---- The tool itself -------------------------------------------------
@@ -1307,7 +1565,8 @@
             openDomains(names);
         }
 
-        // Precedence: URL, then localStorage, then an empty page. Only the selected tab is fetched.
+        // Precedence: URL, then localStorage, then an empty page. Only the selected tab is fetched,
+        // or every tab in compare view.
         function restoreTabs() {
             const fromUrl = readQuery(location.search);
             const restored = fromUrl || readStoredState();
@@ -1316,7 +1575,12 @@
                 return;
             }
             state.tabs = restored.domains.map(name => ({ name: name, status: 'idle', result: null }));
-            selectTab(restored.active);
+            if (restored.view === 'compare') {
+                state.active = restored.active;
+                showCompare();
+            } else {
+                selectTab(restored.active);
+            }
             if (fromUrl) showStatus('Loaded from URL', 'info');
         }
 
@@ -1336,6 +1600,7 @@
             els.lookup.addEventListener('click', run);
             document.getElementById('share').addEventListener('click', shareURL);
             document.getElementById('clear').addEventListener('click', clearAll);
+            els.compare.addEventListener('click', toggleCompare);
             els.tabs.addEventListener('keydown', moveTabFocus);
             els.domain.addEventListener('keydown', event => {
                 if (event.key === 'Enter') run();
