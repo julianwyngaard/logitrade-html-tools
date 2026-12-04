@@ -46,6 +46,114 @@
             white-space: pre-wrap;
             word-break: break-word;
         }
+        .whois-summary-name {
+            margin: 0;
+            font-size: 1rem;
+            font-weight: 600;
+            word-break: break-all;
+        }
+
+        .whois-summary .card-body {
+            padding: 1rem;
+        }
+
+        .whois-headline {
+            margin: 0 0 1rem;
+        }
+
+        .whois-headline .badge {
+            margin-left: 0.5rem;
+            vertical-align: 0.1rem;
+        }
+
+        .whois-facts {
+            margin: 0;
+        }
+
+        .whois-fact {
+            display: grid;
+            grid-template-columns: 8rem minmax(0, 1fr);
+            column-gap: 1rem;
+            align-items: baseline;
+            padding: 0.25rem 0;
+        }
+
+        /* Micro labels, as tools.css styles label and th. */
+        .whois-fact dt,
+        .whois-subheading {
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+
+        .whois-fact dd {
+            margin: 0;
+            font-size: 0.95rem;
+            overflow-wrap: anywhere;
+        }
+
+        .whois-contact dt {
+            font-size: 0.9rem;
+            font-weight: 400;
+            letter-spacing: 0;
+            text-transform: none;
+        }
+
+        .whois-relative {
+            margin-left: 0.5rem;
+            color: var(--muted);
+        }
+
+        .whois-redacted {
+            color: var(--muted);
+        }
+
+        .whois-fact-list {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.5rem;
+        }
+
+        .whois-ns-list {
+            flex: 1;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .whois-subheading {
+            margin: 1rem 0 0.25rem;
+            padding-top: 1rem;
+            border-top: 1px solid var(--line);
+        }
+
+        .whois-summary-footer {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 0.5rem 1rem;
+            margin-top: 1rem;
+            padding-top: 1rem;
+            font-size: 0.85rem;
+            color: var(--muted);
+            border-top: 1px solid var(--line);
+        }
+
+        .whois-summary-footer p {
+            margin: 0;
+            overflow-wrap: anywhere;
+        }
+
+        @media (max-width: 640px) {
+            .whois-fact {
+                grid-template-columns: minmax(0, 1fr);
+                row-gap: 0.1rem;
+                padding: 0.4rem 0;
+            }
+        }
     </style>
 </head>
 <body>
@@ -85,6 +193,7 @@
         const SERVERS_MAX_AGE_MS = 86400000;
         const MAX_URL_LENGTH = 1500;
         const REQUEST_TIMEOUT_MS = 10000;
+        const EXPIRY_WARNING_DAYS = 30;
 
         const els = {
             domain: document.getElementById('domain'),
@@ -269,7 +378,7 @@
                 const tld = labels.slice(i).join('.');
                 if (!Object.prototype.hasOwnProperty.call(servers, tld)) continue;
                 const urls = Array.isArray(servers[tld]) ? servers[tld] : [];
-                const url = urls.find(isHttps);
+                const url = urls.find(u => typeof u === 'string' && isHttps(u));
                 if (!url) return null;
                 return { tld: tld, url: url.endsWith('/') ? url : url + '/' };
             }
@@ -303,6 +412,14 @@
                 typeof l.href === 'string' && isHttps(l.href) &&
                 typeof l.type === 'string' && l.type.includes('rdap'));
             return link ? link.href : null;
+        }
+
+        // Some registries answer a subdomain with the record of its registered domain, so `name` becomes
+        // the record's ldhName, but only when that is the asked name itself or one of its parents.
+        function registeredName(asked, name, record) {
+            const ldhName = typeof record.ldhName === 'string' ? record.ldhName.toLowerCase().replace(/\.$/, '') : '';
+            if (!ldhName || cleanInput(ldhName) !== ldhName) return name;
+            return asked === ldhName || asked.endsWith('.' + ldhName) ? ldhName : name;
         }
 
         // Asks the registry for `asked`, dropping leading labels until a registered domain answers.
@@ -369,9 +486,7 @@
                 }
             }
 
-            // Some registries answer a subdomain with the record of its registered domain.
-            const ldhName = typeof record.ldhName === 'string' ? record.ldhName.toLowerCase().replace(/\.$/, '') : '';
-            if (ldhName && ldhName !== name && cleanInput(ldhName) === ldhName) name = ldhName;
+            name = registeredName(asked, name, record);
 
             result.state = 'ok';
             result.name = name;
@@ -391,6 +506,291 @@
                 if (!result.registrar) result.registrarNote = "The registrar's record could not be loaded";
             }
             return result;
+        }
+
+        // ---- Summary ---------------------------------------------------------
+        const DAY_MS = 86400000;
+        const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+        const CONTACT_ROLES = [
+            ['registrant', 'Registrant'],
+            ['administrative', 'Administrative'],
+            ['technical', 'Technical'],
+            ['billing', 'Billing'],
+            ['abuse', 'Abuse']
+        ];
+
+        // Plain-language names for the standard RDAP/EPP status codes. Optional spaces also match camelCase codes.
+        const STATUS_LABELS = [
+            [/^(client|server) ?transfer ?prohibited$/, 'Transfer locked'],
+            [/^(client|server) ?delete ?prohibited$/, 'Delete locked'],
+            [/^(client|server) ?update ?prohibited$/, 'Update locked'],
+            [/^(client|server) ?renew ?prohibited$/, 'Renewal locked'],
+            [/^(client|server) ?hold$/, 'On hold (not resolving)'],
+            [/^(active|ok)$/, 'Active'],
+            [/^redemption ?period$/, 'Redemption period'],
+            [/^pending ?delete$/, 'Pending deletion'],
+            [/^pending ?transfer$/, 'Pending transfer'],
+            [/^auto ?renew ?period$/, 'Auto-renew grace period'],
+            [/^inactive$/, 'Inactive (no nameservers)']
+        ];
+
+        // Labels that mean the registration has lapsed whatever the expiry date says.
+        const LAPSED_LABELS = ['Redemption period', 'Pending deletion'];
+
+        function asArray(value) {
+            return Array.isArray(value) ? value : [];
+        }
+
+        // "13 Jan 2001", in UTC.
+        function formatDate(date) {
+            return date.getUTCDate() + ' ' + MONTHS[date.getUTCMonth()] + ' ' + date.getUTCFullYear();
+        }
+
+        // "13 Jan 2001, 20:04 UTC".
+        function formatDateTime(date) {
+            const pad = n => String(n).padStart(2, '0');
+            return formatDate(date) + ', ' + pad(date.getUTCHours()) + ':' + pad(date.getUTCMinutes()) + ' UTC';
+        }
+
+        // "25 years ago", "in 3 weeks", "today".
+        function relativeTime(date, now) {
+            const days = Math.round((date - now) / DAY_MS);
+            const span = Math.abs(days);
+            if (span === 0) return 'today';
+            let amount = span;
+            let unit = 'day';
+            if (span >= 365) {
+                amount = Math.floor(span / 365);
+                unit = 'year';
+            } else if (span >= 60) {
+                amount = Math.round(span / 30);
+                unit = 'month';
+            } else if (span >= 14) {
+                amount = Math.round(span / 7);
+                unit = 'week';
+            }
+            const phrase = amount + ' ' + unit + (amount === 1 ? '' : 's');
+            return days > 0 ? 'in ' + phrase : phrase + ' ago';
+        }
+
+        // Every entity in a record, including nested ones: the abuse contact usually sits inside the registrar.
+        function allEntities(record) {
+            const found = [];
+            const walk = entities => asArray(entities).forEach(entity => {
+                if (!entity || typeof entity !== 'object') return;
+                found.push(entity);
+                walk(entity.entities);
+            });
+            walk(record.entities);
+            return found;
+        }
+
+        function findEntity(record, role) {
+            return allEntities(record).find(entity => asArray(entity.roles).includes(role)) || null;
+        }
+
+        // A vCard value as one trimmed string; structured values (such as adr) join their non-empty parts.
+        function vcardText(value) {
+            if (typeof value === 'string') return value.trim();
+            if (!Array.isArray(value)) return '';
+            return value.flat()
+                .filter(part => typeof part === 'string' && part.trim())
+                .map(part => part.trim())
+                .join(', ');
+        }
+
+        const VCARD_FIELDS = { fn: 'name', org: 'org', email: 'email', tel: 'phone', adr: 'address' };
+
+        // Name, organisation, email, phone and address from an entity's jCard; each is a string or null.
+        function vcardFields(entity) {
+            const fields = { name: null, org: null, email: null, phone: null, address: null };
+            const properties = Array.isArray(entity.vcardArray) ? asArray(entity.vcardArray[1]) : [];
+            properties.forEach(property => {
+                if (!Array.isArray(property)) return;
+                const key = VCARD_FIELDS[property[0]];
+                let text = vcardText(property[3]);
+                if (key === 'phone') text = text.replace(/^tel:/i, '');
+                if (key && text && !fields[key]) fields[key] = text;
+            });
+            return fields;
+        }
+
+        function contactFrom(entity, role) {
+            const fields = vcardFields(entity);
+            const values = Object.values(fields).filter(Boolean);
+            const isRedacted = value => /redacted/i.test(value);
+            const hasRedactionRemark = asArray(entity.remarks)
+                .some(remark => remark && typeof remark.title === 'string' && isRedacted(remark.title));
+            const identifies = [fields.name, fields.org, fields.email].some(value => value && !isRedacted(value));
+            const redacted = !values.length || values.some(isRedacted) || (hasRedactionRemark && !identifies);
+            return Object.assign({ role: role, redacted: redacted }, fields);
+        }
+
+        // The registrar entity with a name, looking in the registry record first.
+        function registrarFrom(records) {
+            for (const record of records) {
+                const entity = findEntity(record, 'registrar');
+                if (!entity) continue;
+                const fields = vcardFields(entity);
+                const name = fields.name || fields.org;
+                if (!name) continue;
+                const ianaId = asArray(entity.publicIds).find(id => id && id.type === 'IANA Registrar ID' &&
+                    (typeof id.identifier === 'string' || typeof id.identifier === 'number'));
+                return { name: name, ianaId: ianaId ? String(ianaId.identifier) : null };
+            }
+            return null;
+        }
+
+        function eventDate(record, action) {
+            const event = asArray(record.events).find(e => e && e.eventAction === action);
+            const date = event && typeof event.eventDate === 'string' ? new Date(event.eventDate) : null;
+            return date && !isNaN(date) ? date : null;
+        }
+
+        function statusCodes(record) {
+            return asArray(record.status).filter(code => typeof code === 'string' && code.trim());
+        }
+
+        function nameserverNames(record) {
+            return asArray(record.nameservers)
+                .map(ns => ns && typeof ns.ldhName === 'string' ? ns.ldhName.trim().toLowerCase().replace(/\.$/, '') : '')
+                .filter(Boolean);
+        }
+
+        function dnssecState(record) {
+            const signed = record.secureDNS && record.secureDNS.delegationSigned;
+            if (typeof signed !== 'boolean') return null;
+            return signed ? 'Signed' : 'Not signed';
+        }
+
+        function statusLabel(code) {
+            const key = code.trim().toLowerCase();
+            const match = STATUS_LABELS.find(([pattern]) => pattern.test(key));
+            return match ? match[1] : code;
+        }
+
+        // One entry per label, keeping every original code that produced it.
+        function groupStatuses(codes) {
+            const groups = [];
+            codes.forEach(code => {
+                const label = statusLabel(code);
+                const group = groups.find(g => g.label === label);
+                if (group) group.codes.push(code);
+                else groups.push({ label: label, codes: [code] });
+            });
+            return groups;
+        }
+
+        // The registry's value, or the registrar's when the registry has none.
+        function preferRegistry(records, read) {
+            const values = records.map(read);
+            const hasValue = value => Array.isArray(value) ? value.length > 0 : value !== null;
+            return values.find(hasValue) || values[0];
+        }
+
+        function withFullStop(text) {
+            return text.endsWith('.') ? text : text + '.';
+        }
+
+        function headlineFor(summary, now) {
+            const sentences = [];
+            let opening = summary.registered ? 'Registered ' + relativeTime(summary.registered, now) : '';
+            if (summary.registrar) opening = (opening || 'Registered') + ' with ' + summary.registrar.name;
+            if (opening) sentences.push(withFullStop(opening));
+            if (summary.expires) {
+                sentences.push((summary.expires < now ? 'Expired ' : 'Expires ') + relativeTime(summary.expires, now) + '.');
+            }
+            return sentences.length ? sentences.join(' ') : 'Registered domain.';
+        }
+
+        // The readable facts of an 'ok' LookupResult, merged from the registry and registrar records.
+        function summarise(result, now = new Date()) {
+            const records = [result.registry || {}];
+            if (result.registrar) records.push(result.registrar);
+
+            const summary = {
+                name: result.name,
+                headline: '',
+                expiry: null,
+                registrar: registrarFrom(records),
+                registered: preferRegistry(records, r => eventDate(r, 'registration')),
+                expires: preferRegistry(records, r => eventDate(r, 'expiration')),
+                updated: preferRegistry(records, r => eventDate(r, 'last changed')),
+                refreshed: preferRegistry(records, r => eventDate(r, 'last update of RDAP database')),
+                statuses: groupStatuses(preferRegistry(records, statusCodes)),
+                nameservers: preferRegistry(records, nameserverNames),
+                dnssec: preferRegistry(records, dnssecState),
+                contacts: [],
+                sources: []
+            };
+
+            CONTACT_ROLES.forEach(([role, label]) => {
+                // Registrar first, then registry; a redacted registrar contact gives way to the registry's.
+                const options = [result.registrar, result.registry]
+                    .map(record => record && findEntity(record, role))
+                    .filter(Boolean)
+                    .map(entity => contactFrom(entity, label));
+                if (options.length) summary.contacts.push(options.find(c => !c.redacted) || options[options.length - 1]);
+            });
+
+            if (result.registryHost) summary.sources.push({ host: result.registryHost, kind: 'registry' });
+            if (result.registrarHost) summary.sources.push({ host: result.registrarHost, kind: 'registrar' });
+
+            const lapsed = summary.statuses.some(status => LAPSED_LABELS.includes(status.label));
+            if (lapsed || (summary.expires && summary.expires < now)) {
+                summary.expiry = 'expired';
+            } else if (summary.expires && summary.expires - now <= EXPIRY_WARNING_DAYS * DAY_MS) {
+                summary.expiry = 'soon';
+            }
+            summary.headline = headlineFor(summary, now);
+            return summary;
+        }
+
+        // The label/value rows of a summary in display order; rows with no data are left out.
+        // Each value may carry a title (shown on hover) and a date (shown with a relative phrase).
+        function summaryRows(summary) {
+            const rows = [];
+            if (summary.registrar) {
+                const iana = summary.registrar.ianaId ? ' · IANA ID ' + summary.registrar.ianaId : '';
+                rows.push({ label: 'Registrar', values: [{ text: summary.registrar.name + iana }] });
+            }
+            [['Registered', summary.registered], ['Expires', summary.expires], ['Updated', summary.updated]].forEach(([label, date]) => {
+                if (date) rows.push({ label: label, values: [{ text: formatDate(date), title: date.toISOString(), date: date }] });
+            });
+            if (summary.statuses.length) {
+                rows.push({ label: 'Status', values: summary.statuses.map(s => ({ text: s.label, title: s.codes.join(', ') })) });
+            }
+            if (summary.nameservers.length) {
+                rows.push({ label: 'Nameservers', list: true, values: summary.nameservers.map(ns => ({ text: ns })) });
+            }
+            if (summary.dnssec) rows.push({ label: 'DNSSEC', values: [{ text: summary.dnssec }] });
+            return rows;
+        }
+
+        function contactText(contact) {
+            if (contact.redacted) return 'Redacted for privacy';
+            return [contact.name, contact.org, contact.email, contact.phone, contact.address]
+                .filter((value, i, all) => value && all.indexOf(value) === i)
+                .join(' · ');
+        }
+
+        function sourcesText(summary) {
+            return 'Sources: ' + summary.sources.map(s => s.host + ' (' + s.kind + ')').join(' · ');
+        }
+
+        // Plain text for Copy summary.
+        function summaryText(summary) {
+            const lines = [summary.name, summary.headline, ''];
+            summaryRows(summary).forEach(row => {
+                lines.push(row.label + ': ' + row.values.map(v => v.text).join(row.list ? ', ' : ' · '));
+            });
+            if (summary.contacts.length) {
+                lines.push('', 'Contacts');
+                summary.contacts.forEach(contact => lines.push(contact.role + ': ' + contactText(contact)));
+            }
+            if (summary.sources.length) lines.push('', sourcesText(summary));
+            return lines.join('\n');
         }
 
         // ---- Rendering -------------------------------------------------------
@@ -421,14 +821,107 @@
             return details;
         }
 
+        // One label/value row; `data-row` names it for checks and later views.
+        function factRow(label, className) {
+            const row = document.createElement('div');
+            row.className = className;
+            row.dataset.row = label;
+            row.appendChild(textElement('dt', '', label));
+            const value = document.createElement('dd');
+            row.appendChild(value);
+            return { row: row, value: value };
+        }
+
+        function summaryCard(summary, now) {
+            const card = document.createElement('section');
+            card.className = 'card whois-summary';
+
+            const header = document.createElement('div');
+            header.className = 'card-header';
+            header.appendChild(textElement('h2', 'whois-summary-name', summary.name));
+            header.appendChild(textElement('span', 'spacer', ''));
+            const copySummary = textElement('button', 'small', 'Copy summary');
+            copySummary.addEventListener('click', () => copyText(summaryText(summary)));
+            header.appendChild(copySummary);
+            card.appendChild(header);
+
+            const body = document.createElement('div');
+            body.className = 'card-body';
+            const headline = textElement('p', 'whois-headline', summary.headline);
+            if (summary.expiry === 'soon') headline.appendChild(textElement('span', 'badge warn', 'Expires soon'));
+            if (summary.expiry === 'expired') headline.appendChild(textElement('span', 'badge err', 'Expired'));
+            body.appendChild(headline);
+
+            const facts = document.createElement('dl');
+            facts.className = 'whois-facts';
+            summaryRows(summary).forEach(row => {
+                const { row: rowEl, value } = factRow(row.label, 'whois-fact');
+                if (row.list) {
+                    const list = document.createElement('ul');
+                    list.className = 'whois-ns-list';
+                    row.values.forEach(v => list.appendChild(textElement('li', '', v.text)));
+                    const copy = textElement('button', 'small', 'Copy');
+                    copy.setAttribute('aria-label', 'Copy ' + row.label.toLowerCase());
+                    copy.addEventListener('click', () => copyText(row.values.map(v => v.text).join('\n')));
+                    value.classList.add('whois-fact-list');
+                    value.appendChild(list);
+                    value.appendChild(copy);
+                } else {
+                    row.values.forEach((v, i) => {
+                        if (i > 0) value.appendChild(document.createTextNode(' · '));
+                        const part = textElement('span', '', v.text);
+                        if (v.title) part.title = v.title;
+                        value.appendChild(part);
+                        if (v.date) value.appendChild(textElement('span', 'whois-relative', '(' + relativeTime(v.date, now) + ')'));
+                    });
+                }
+                facts.appendChild(rowEl);
+            });
+            body.appendChild(facts);
+
+            if (summary.contacts.length) {
+                body.appendChild(textElement('h3', 'whois-subheading', 'Contacts'));
+                const contacts = document.createElement('dl');
+                contacts.className = 'whois-facts';
+                summary.contacts.forEach(contact => {
+                    const { row, value } = factRow(contact.role, 'whois-fact whois-contact');
+                    value.textContent = contactText(contact);
+                    if (contact.redacted) value.className = 'whois-redacted';
+                    contacts.appendChild(row);
+                });
+                body.appendChild(contacts);
+            }
+
+            const footer = document.createElement('div');
+            footer.className = 'whois-summary-footer';
+            const provenance = document.createElement('div');
+            if (summary.sources.length) provenance.appendChild(textElement('p', '', sourcesText(summary)));
+            if (summary.refreshed) {
+                provenance.appendChild(textElement('p', '', 'Registry data last refreshed ' + formatDateTime(summary.refreshed)));
+            }
+            footer.appendChild(provenance);
+            const dnsLink = textElement('a', '', 'DNS records →');
+            dnsLink.href = 'dns-lookup.html?domain=' + encodeURIComponent(summary.name);
+            footer.appendChild(dnsLink);
+            body.appendChild(footer);
+
+            card.appendChild(body);
+            return card;
+        }
+
         function renderResult(result) {
             els.result.textContent = '';
             if (result.state !== 'ok') {
                 els.result.appendChild(textElement('p', 'whois-message', result.message));
+                if (result.state === 'none') {
+                    els.result.appendChild(textElement('p', 'whois-note', 'This does not guarantee the domain is available.'));
+                }
                 return;
             }
             if (result.note) els.result.appendChild(textElement('p', 'whois-note', result.note));
             if (result.registrarNote) els.result.appendChild(textElement('p', 'whois-note', result.registrarNote));
+            const now = new Date();
+            els.result.appendChild(summaryCard(summarise(result, now), now));
             els.result.appendChild(rawSection('Raw registry record', result.registry));
             if (result.registrar) els.result.appendChild(rawSection('Raw registrar record', result.registrar));
         }
