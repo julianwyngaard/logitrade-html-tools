@@ -553,24 +553,32 @@
             return formatDate(date) + ', ' + pad(date.getUTCHours()) + ':' + pad(date.getUTCMinutes()) + ' UTC';
         }
 
-        // "25 years ago", "in 3 weeks", "today".
+        function plural(amount, unit) {
+            return amount + ' ' + unit + (amount === 1 ? '' : 's');
+        }
+
+        // "29 years ago", "in 1 year 9 months", "in 3 weeks", "today", counted in whole UTC calendar days and months.
         function relativeTime(date, now) {
-            const days = Math.round((date - now) / DAY_MS);
+            const utcDay = d => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+            const days = Math.round((utcDay(date) - utcDay(now)) / DAY_MS);
+            if (days === 0) return 'today';
+            const [earlier, later] = days > 0 ? [now, date] : [date, now];
+            let months = (later.getUTCFullYear() - earlier.getUTCFullYear()) * 12 + later.getUTCMonth() - earlier.getUTCMonth();
+            if (later.getUTCDate() < earlier.getUTCDate()) months--;
+
             const span = Math.abs(days);
-            if (span === 0) return 'today';
-            let amount = span;
-            let unit = 'day';
-            if (span >= 365) {
-                amount = Math.floor(span / 365);
-                unit = 'year';
-            } else if (span >= 60) {
-                amount = Math.round(span / 30);
-                unit = 'month';
-            } else if (span >= 14) {
-                amount = Math.round(span / 7);
-                unit = 'week';
+            let phrase;
+            if (span < 14) {
+                phrase = plural(span, 'day');
+            } else if (months < 2) {
+                phrase = plural(Math.floor(span / 7), 'week');
+            } else if (months < 12) {
+                phrase = plural(months, 'month');
+            } else if (months < 36) {
+                phrase = plural(Math.floor(months / 12), 'year') + (months % 12 ? ' ' + plural(months % 12, 'month') : '');
+            } else {
+                phrase = plural(Math.floor(months / 12), 'year');
             }
-            const phrase = amount + ' ' + unit + (amount === 1 ? '' : 's');
             return days > 0 ? 'in ' + phrase : phrase + ' ago';
         }
 
@@ -608,7 +616,7 @@
             const properties = Array.isArray(entity.vcardArray) ? asArray(entity.vcardArray[1]) : [];
             properties.forEach(property => {
                 if (!Array.isArray(property)) return;
-                const key = VCARD_FIELDS[property[0]];
+                const key = Object.prototype.hasOwnProperty.call(VCARD_FIELDS, property[0]) ? VCARD_FIELDS[property[0]] : null;
                 let text = vcardText(property[3]);
                 if (key === 'phone') text = text.replace(/^tel:/i, '');
                 if (key && text && !fields[key]) fields[key] = text;
@@ -616,14 +624,17 @@
             return fields;
         }
 
-        function contactFrom(entity, role) {
-            const fields = vcardFields(entity);
-            const values = Object.values(fields).filter(Boolean);
-            const isRedacted = value => /redacted/i.test(value);
-            const hasRedactionRemark = asArray(entity.remarks)
-                .some(remark => remark && typeof remark.title === 'string' && isRedacted(remark.title));
-            const identifies = [fields.name, fields.org, fields.email].some(value => value && !isRedacted(value));
-            const redacted = !values.length || values.some(isRedacted) || (hasRedactionRemark && !identifies);
+        // One contact from the entities for a role, in order of preference: each field takes the first
+        // value that is not redacted. The contact is redacted when no usable value is left.
+        function contactFrom(entities, role) {
+            const fields = { name: null, org: null, email: null, phone: null, address: null };
+            entities.forEach(entity => {
+                const values = vcardFields(entity);
+                Object.keys(fields).forEach(key => {
+                    if (!fields[key] && values[key] && !/redacted/i.test(values[key])) fields[key] = values[key];
+                });
+            });
+            const redacted = Object.values(fields).every(value => value === null);
             return Object.assign({ role: role, redacted: redacted }, fields);
         }
 
@@ -698,8 +709,13 @@
             let opening = summary.registered ? 'Registered ' + relativeTime(summary.registered, now) : '';
             if (summary.registrar) opening = (opening || 'Registered') + ' with ' + summary.registrar.name;
             if (opening) sentences.push(withFullStop(opening));
-            if (summary.expires) {
-                sentences.push((summary.expires < now ? 'Expired ' : 'Expires ') + relativeTime(summary.expires, now) + '.');
+            if (summary.expires && summary.expires < now) {
+                sentences.push('Expired ' + relativeTime(summary.expires, now) + '.');
+            } else if (summary.expiry === 'expired') {
+                // A redemption or pending-delete status with an expiry date still ahead.
+                sentences.push('The registration has lapsed.');
+            } else if (summary.expires) {
+                sentences.push('Expires ' + relativeTime(summary.expires, now) + '.');
             }
             return sentences.length ? sentences.join(' ') : 'Registered domain.';
         }
@@ -726,12 +742,11 @@
             };
 
             CONTACT_ROLES.forEach(([role, label]) => {
-                // Registrar first, then registry; a redacted registrar contact gives way to the registry's.
-                const options = [result.registrar, result.registry]
+                // The registrar's values come first; the registry's fill the gaps.
+                const entities = [result.registrar, result.registry]
                     .map(record => record && findEntity(record, role))
-                    .filter(Boolean)
-                    .map(entity => contactFrom(entity, label));
-                if (options.length) summary.contacts.push(options.find(c => !c.redacted) || options[options.length - 1]);
+                    .filter(Boolean);
+                if (entities.length) summary.contacts.push(contactFrom(entities, label));
             });
 
             if (result.registryHost) summary.sources.push({ host: result.registryHost, kind: 'registry' });
