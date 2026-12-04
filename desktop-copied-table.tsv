@@ -1,0 +1,9 @@
+	google.com	bbc.co.uk	github.com	wikipedia.org	cloudflare.com	example.de
+Registrar	MarkMonitor Inc.	British Broadcasting Corporation	MarkMonitor Inc.	MarkMonitor Inc.	Cloudflare, Inc.	Can't look up .de domains — no lookup service (RDAP) is listed for .de. If that isn't the ending you meant, check the spelling
+Registered	15 Sep 1997	13 Dec 1994	9 Oct 2007	13 Jan 2001	17 Feb 2009	
+Expires	14 Sep 2028	13 Dec 2034	9 Oct 2028	13 Jan 2027	17 Feb 2033	
+Updated	9 Sep 2019	29 Oct 2025	7 Sep 2026	12 Aug 2026	9 Jan 2024	
+Status	Delete locked, Transfer locked, Update locked	Delete locked, Transfer locked, Update locked	Delete locked, Transfer locked, Update locked	Delete locked, Transfer locked, Update locked	Delete locked, Transfer locked, Update locked	
+Nameservers	ns1.google.com, ns2.google.com, ns3.google.com, ns4.google.com	ddns0.bbc.co.uk, ddns0.bbc.com, ddns1.bbc.co.uk, ddns1.bbc.com, dns0.bbc.co.uk, dns0.bbc.com, dns1.bbc.co.uk, dns1.bbc.com	dns1.p08.nsone.net, dns2.p08.nsone.net, dns3.p08.nsone.net, dns4.p08.nsone.net, ns-421.awsdns-52.com, ns-520.awsdns-01.net, ns-1283.awsdns-32.org, ns-1707.awsdns-21.co.uk	ns0.wikimedia.org, ns1.wikimedia.org, ns2.wikimedia.org	ns3.cloudflare.com, ns4.cloudflare.com, ns5.cloudflare.com, ns6.cloudflare.com, ns7.cloudflare.com	
+DNSSEC	Not signed	Not signed	Not signed	Not signed	Signed	
+Registrant	Redacted	Redacted	Redacted	Redacted	Redacted	
