@@ -1,0 +1,2111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WHOIS Lookup - tools.julianwyngaard.dev</title>
+    <link rel="stylesheet" href="tools.css">
+    <style>
+        /* Tool-specific styles, scoped under .whois-… classes. */
+        .whois-message {
+            margin: 0 0 1rem;
+        }
+
+        .whois-note {
+            margin: 0 0 1rem;
+            color: var(--muted);
+            font-size: 0.9rem;
+        }
+
+        /* A failed lookup: marked by the "Error" label as well as the error colours. */
+        .whois-error {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem 1rem;
+            margin: 0 0 1rem;
+            padding: 0.75rem 1rem;
+            background: var(--err-bg);
+            border-radius: var(--radius);
+        }
+
+        .whois-error .whois-message {
+            margin: 0;
+            overflow-wrap: anywhere;
+        }
+
+        .whois-error-label {
+            margin: 0 0 0.25rem;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: var(--err-ink);
+        }
+
+        .whois-ascii-name {
+            margin-left: 0.5rem;
+            font-size: 0.85rem;
+            font-weight: 400;
+            color: var(--muted);
+        }
+
+        .whois-raw {
+            margin-bottom: 1rem;
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+        }
+
+        .whois-raw summary {
+            padding: 0.5rem 0.75rem;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .whois-raw-body {
+            padding: 0 0.75rem 0.75rem;
+        }
+
+        .whois-raw-actions {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 0.5rem;
+        }
+
+        .whois-raw pre {
+            margin: 0;
+            max-height: 30rem;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .whois-summary-name,
+        .whois-compare-title {
+            margin: 0;
+            font-size: 1rem;
+            font-weight: 600;
+            word-break: break-all;
+        }
+
+        .whois-summary .card-body {
+            padding: 1rem;
+        }
+
+        .whois-headline {
+            margin: 0 0 1rem;
+        }
+
+        .whois-headline .badge {
+            margin-left: 0.5rem;
+            vertical-align: 0.1rem;
+        }
+
+        .whois-facts {
+            margin: 0;
+        }
+
+        .whois-fact {
+            display: grid;
+            grid-template-columns: 8rem minmax(0, 1fr);
+            column-gap: 1rem;
+            align-items: baseline;
+            padding: 0.25rem 0;
+        }
+
+        /* Micro labels, as tools.css styles label and th. */
+        .whois-fact dt,
+        .whois-subheading {
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+
+        .whois-fact dd {
+            margin: 0;
+            font-size: 0.95rem;
+            overflow-wrap: anywhere;
+        }
+
+        .whois-contact dt {
+            font-size: 0.9rem;
+            font-weight: 400;
+            letter-spacing: 0;
+            text-transform: none;
+        }
+
+        .whois-relative {
+            margin-left: 0.5rem;
+            color: var(--muted);
+        }
+
+        .whois-redacted {
+            color: var(--muted);
+        }
+
+        .whois-fact-list {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.5rem;
+        }
+
+        .whois-ns-list {
+            flex: 1;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .whois-subheading {
+            margin: 1rem 0 0.25rem;
+            padding-top: 1rem;
+            border-top: 1px solid var(--line);
+        }
+
+        .whois-summary-footer {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 0.5rem 1rem;
+            margin-top: 1rem;
+            padding-top: 1rem;
+            font-size: 0.85rem;
+            color: var(--muted);
+            border-top: 1px solid var(--line);
+        }
+
+        .whois-summary-footer p {
+            margin: 0;
+            overflow-wrap: anywhere;
+        }
+
+        .whois-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .whois-tabs[hidden] {
+            display: none;
+        }
+
+        /* Each tab is one pill split in two: the name selects, the × closes. */
+        .whois-tab {
+            display: inline-flex;
+        }
+
+        .whois-tab .chip {
+            padding: 0.3rem 0.35rem 0.3rem 0.75rem;
+            border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+        }
+
+        /* The marker keeps its width when empty, so pills do not shift as lookups start and finish. */
+        .whois-tab-marker {
+            display: inline-block;
+            width: 1ch;
+            margin-left: 0.2rem;
+            text-align: left;
+        }
+
+        .whois-tab-close {
+            margin-left: -1px;
+            padding: 0 0.65rem 0 0.55rem;
+            font-size: 1rem;
+            line-height: 1;
+            color: var(--muted);
+            background: var(--surface-alt);
+            border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+        }
+
+        .whois-tab button:focus-visible {
+            position: relative;
+            z-index: 1;
+        }
+
+        .whois-tab-idle .chip,
+        .whois-tab-idle .whois-tab-close {
+            color: var(--muted);
+            background: var(--surface);
+            border-style: dashed;
+        }
+
+        .whois-tab-idle .chip:hover {
+            background: var(--surface-hover);
+        }
+
+        .whois-tab-failed .chip {
+            color: var(--err-ink);
+        }
+
+        .whois-tab-selected .chip,
+        .whois-tab-selected .whois-tab-close {
+            color: #fff;
+            background: var(--primary);
+            border-color: var(--primary);
+        }
+
+        .whois-tab-selected .whois-tab-close {
+            border-left-color: color-mix(in srgb, var(--surface) 45%, var(--primary));
+        }
+
+        .whois-tab-close:hover {
+            color: var(--err-ink);
+            background: var(--err-bg);
+        }
+
+        /* The selected pill darkens on hover, as the selected segmented button does. */
+        .whois-tab-selected .chip:hover,
+        .whois-tab-selected .whois-tab-close:hover {
+            color: #fff;
+            background: var(--primary-dark);
+            border-color: var(--primary-dark);
+        }
+
+        .whois-compare-button {
+            margin-left: auto;
+            padding: 0.3rem 0.9rem;
+            font-size: 0.8rem;
+            border-radius: var(--radius-pill);
+        }
+
+        .whois-compare-button[aria-pressed="true"] {
+            color: #fff;
+            background: var(--primary);
+            border-color: var(--primary);
+        }
+
+        .whois-compare-button[aria-pressed="true"]:hover {
+            background: var(--primary-dark);
+            border-color: var(--primary-dark);
+        }
+
+        .whois-compare {
+            --whois-label-width: 8rem;
+            --whois-column-width: 10rem;
+        }
+
+        /* Every domain column is at least the minimum width and grows to fit its longest value;
+           past the page width the table scrolls sideways. */
+        .whois-compare-table {
+            min-width: calc(var(--whois-label-width) + var(--whois-columns) * var(--whois-column-width));
+        }
+
+        /* Both width and min-width, as the table may otherwise narrow the label column under the left fade. */
+        .whois-compare-corner {
+            width: var(--whois-label-width);
+            min-width: var(--whois-label-width);
+        }
+
+        .whois-compare-table th[scope="col"] {
+            min-width: var(--whois-column-width);
+        }
+
+        /* Fades along the edges show that more columns are hidden; the left one starts past the sticky labels. */
+        .whois-compare-frame {
+            position: relative;
+        }
+
+        .whois-compare-frame::before,
+        .whois-compare-frame::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            z-index: 2;
+            width: 2rem;
+            pointer-events: none;
+            opacity: 0;
+        }
+
+        .whois-compare-frame::before {
+            /* The label column can grow past its set width to fit its labels, so the page measures where it ends. */
+            left: var(--whois-fade-start, var(--whois-label-width));
+            background: linear-gradient(to right, var(--surface), transparent);
+        }
+
+        .whois-compare-frame::after {
+            right: 0;
+            background: linear-gradient(to left, var(--surface), transparent);
+        }
+
+        .whois-compare-frame.whois-fade-left::before,
+        .whois-compare-frame.whois-fade-right::after {
+            opacity: 1;
+        }
+
+        /* The row labels stay in view while the domain columns scroll under them. */
+        .whois-compare-corner,
+        .whois-compare-table th[scope="row"] {
+            position: sticky;
+            left: 0;
+            z-index: 1;
+            background: var(--surface);
+            box-shadow: inset -1px 0 var(--line);
+        }
+
+        /* tools.css drops the last row's rule; the heading row keeps it to separate it from the facts. */
+        .whois-compare-table thead td {
+            border-bottom: 1px solid var(--line);
+        }
+
+        .whois-compare-table tbody tr:last-child th {
+            border-bottom: none;
+        }
+
+        /* Labels are smaller than values, so rows line up on the first line of text rather than the top. */
+        .whois-compare-table tbody th,
+        .whois-compare-table td {
+            vertical-align: baseline;
+        }
+
+        /* Values never wrap inside themselves: one per line, and the column grows instead. */
+        .whois-compare-table td {
+            white-space: pre;
+        }
+
+        /* Names may wrap between words, never inside one. */
+        .whois-compare-table td.whois-compare-wraps {
+            white-space: pre-line;
+        }
+
+        .whois-compare-table td.whois-compare-empty {
+            color: var(--muted);
+        }
+
+        .whois-compare-table td .badge {
+            margin-left: 0.35rem;
+            white-space: nowrap;
+        }
+
+        /* The message spans down to the card's edge, which needs no rule of its own,
+           and wraps within the minimum column width. */
+        .whois-compare-table td.whois-compare-message {
+            width: var(--whois-column-width);
+            vertical-align: top;
+            white-space: normal;
+            overflow-wrap: anywhere;
+            color: var(--muted);
+            border-bottom: none;
+        }
+
+        .whois-compare-message button {
+            margin-top: 0.5rem;
+        }
+
+        .whois-compare-table th .badge {
+            margin-left: 0.35rem;
+        }
+
+        .whois-compare-domain {
+            padding: 0;
+            font-size: 0.9rem;
+            font-weight: 600;
+            text-align: left;
+            color: var(--primary);
+            background: none;
+            border: none;
+            overflow-wrap: anywhere;
+        }
+
+        .whois-compare-domain:hover {
+            background: none;
+            text-decoration: underline;
+        }
+
+        @media (max-width: 640px) {
+            .whois-tab .chip,
+            .whois-tab-close,
+            .whois-compare-button {
+                min-height: 2.25rem;
+            }
+
+            .whois-compare {
+                --whois-label-width: 7rem;
+                --whois-column-width: 9.5rem;
+            }
+
+            .whois-fact {
+                grid-template-columns: minmax(0, 1fr);
+                row-gap: 0.1rem;
+                padding: 0.4rem 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <a href="index.html" class="back-link">&larr; All Tools</a>
+    <h1>WHOIS Lookup</h1>
+    <p class="lede">Enter a domain to see who registered it, when, and how it is set up. Enter several to compare them.</p>
+
+    <div class="field">
+        <label for="domain">Domain</label>
+        <input type="text" id="domain" placeholder="example.com" autocomplete="off" autocapitalize="off" spellcheck="false">
+    </div>
+
+    <div class="buttons">
+        <button id="lookup" class="primary">Look up</button>
+        <button id="share">Share URL</button>
+        <button id="clear">Clear</button>
+    </div>
+
+    <main>
+        <div id="tabs" class="whois-tabs" role="group" aria-label="Open domains" hidden>
+            <button id="compare" class="whois-compare-button" aria-pressed="false" hidden>Compare</button>
+        </div>
+        <div id="result"></div>
+    </main>
+
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+
+    <footer>
+        <a href="index.html">tools.julianwyngaard.dev</a> |
+        <a href="https://github.com/julianwyngaard/logitrade-html-tools">Source</a>
+    </footer>
+
+    <script>
+        // ABOUTME: WHOIS Lookup — shows the registration record for a domain using RDAP, the successor to WHOIS.
+        // ABOUTME: Finds the registry's RDAP server in IANA's list, asks the registry, then follows its link to the registrar.
+
+        const STORAGE_KEY = 'whois-lookup-state';
+        const SERVERS_KEY = 'whois-lookup-servers';
+        const SERVERS_URL = 'https://data.iana.org/rdap/dns.json';
+        const SERVERS_MAX_AGE_MS = 86400000;
+        const MAX_TABS = 10;
+        const MAX_URL_LENGTH = 1500;
+        const REQUEST_TIMEOUT_MS = 10000;
+        const EXPIRY_WARNING_DAYS = 30;
+        const COMPARE_CONCURRENCY = 3;
+
+        const els = {
+            domain: document.getElementById('domain'),
+            lookup: document.getElementById('lookup'),
+            tabs: document.getElementById('tabs'),
+            compare: document.getElementById('compare'),
+            result: document.getElementById('result'),
+            status: document.getElementById('status')
+        };
+
+        // The open domains in tab order, each with its lookup status and result; `active` names the selected one,
+        // and is kept while comparing so leaving compare returns to it.
+        const state = {
+            tabs: [],
+            active: null,
+            view: 'single'
+        };
+
+        // ---- Status ----------------------------------------------------------
+        let statusTimer = null;
+
+        function showStatus(message, type) {
+            clearTimeout(statusTimer);
+            els.status.textContent = message;
+            els.status.className = 'status ' + (type || 'info');
+            // Errors stay up; everything else clears itself.
+            if (type !== 'error') statusTimer = setTimeout(clearStatus, 3000);
+        }
+
+        function clearStatus() {
+            clearTimeout(statusTimer);
+            els.status.textContent = '';
+            els.status.className = 'status';
+        }
+
+        // ---- Clipboard -------------------------------------------------------
+        function copyText(text) {
+            if (!text) {
+                showStatus('Nothing to copy', 'info');
+                return;
+            }
+            navigator.clipboard.writeText(text)
+                .then(() => showStatus('Copied to clipboard', 'success'))
+                // Never claim success we cannot confirm.
+                .catch(() => showStatus('Copy failed — select and copy manually', 'error'));
+        }
+
+        // ---- URL state -------------------------------------------------------
+        function buildQuery() {
+            if (!state.tabs.length) return '';
+            const params = new URLSearchParams();
+            params.set('domains', state.tabs.map(tab => tab.name).join(','));
+            if (state.view === 'compare') params.set('view', 'compare');
+            else if (state.active) params.set('active', state.active);
+            // Hostnames never contain commas, so the list can show them literally.
+            return params.toString().replace(/%2C/g, ',');
+        }
+
+        // Validated tabs from untrusted values: bad names and duplicates dropped, cut at MAX_TABS,
+        // `active` one of the domains (else the first). Null when no valid name is left.
+        function validState(domainsText, active, view) {
+            const domains = parseInputList(domainsText).names;
+            if (!domains.length) return null;
+            const selected = cleanInput(active);
+            return {
+                domains: domains,
+                active: domains.includes(selected) ? selected : domains[0],
+                view: view === 'compare' && domains.length >= 2 ? 'compare' : 'single'
+            };
+        }
+
+        function readQuery(search) {
+            const params = new URLSearchParams(search);
+            if (!params.has('domains')) return null;
+            return validState(params.get('domains'), params.get('active'), params.get('view'));
+        }
+
+        function shareURL() {
+            const qs = buildQuery();
+            if (!qs) {
+                showStatus('Nothing to share', 'info');
+                return;
+            }
+            if (qs.length > MAX_URL_LENGTH) {
+                showStatus('URL too long to share', 'error');
+                return;
+            }
+            const url = location.origin + location.pathname + '?' + qs;
+            history.replaceState({}, '', '?' + qs);
+            navigator.clipboard.writeText(url)
+                .then(() => showStatus('URL copied to clipboard', 'success'))
+                .catch(() => showStatus('URL updated — copy from address bar', 'info'));
+        }
+
+        // ---- Persistence -----------------------------------------------------
+        // Saves the tabs to localStorage, and to the address bar when it already holds a shared set
+        // (the bare path once the set is empty or too long to share).
+        function saveState() {
+            if (location.search) {
+                const qs = buildQuery();
+                history.replaceState({}, '', qs && qs.length <= MAX_URL_LENGTH ? '?' + qs : location.pathname);
+            }
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                    domains: state.tabs.map(tab => tab.name),
+                    active: state.active,
+                    view: state.view
+                }));
+            } catch (e) { /* private browsing, quota — not worth reporting */ }
+        }
+
+        function readStoredState() {
+            try {
+                const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
+                if (stored && Array.isArray(stored.domains)) {
+                    const names = stored.domains.filter(name => typeof name === 'string');
+                    return validState(names.join(','), stored.active, stored.view);
+                }
+            } catch (e) { /* junk in storage counts as no saved state */ }
+            return null;
+        }
+
+        function clearAll() {
+            // Emptying the list also discards any lookup still in flight (see fetchTab).
+            state.tabs = [];
+            state.active = null;
+            state.view = 'single';
+            els.domain.value = '';
+            render();
+            try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+            history.replaceState({}, '', location.pathname);
+            showStatus('Cleared', 'success');
+            els.domain.focus();
+        }
+
+        // ---- Input -----------------------------------------------------------
+        const LABEL_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+
+        // The hostname the URL parser finds in a bare domain, URL or email address, or null.
+        function hostnameOf(text) {
+            // Without a scheme, the URL parser treats "user@" as credentials, which handles email addresses.
+            const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : 'http://' + text;
+            try {
+                return new URL(withScheme).hostname;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        // Reduces a bare domain, URL or email address to a lowercase ASCII hostname.
+        function cleanInput(raw) {
+            if (typeof raw !== 'string') return null;
+            const text = raw.trim();
+            if (!text) return null;
+            let hostname = hostnameOf(text);
+            if (!hostname) return null;
+            hostname = hostname.replace(/\.$/, '');
+            if (hostname.length > 253) return null;
+            const labels = hostname.split('.');
+            if (labels.length < 2) return null;
+            if (!labels.every(label => LABEL_PATTERN.test(label))) return null;
+            // An all-digit last label means an IP address, not a domain.
+            if (/^\d+$/.test(labels[labels.length - 1])) return null;
+            return hostname;
+        }
+
+        // An IPv4 or IPv6 address, bare, bracketed or in a URL.
+        function isIpAddress(raw) {
+            const text = raw.trim();
+            if (/^\[?[0-9a-f]*:[0-9a-f]*:[0-9a-f:.]*\]?$/i.test(text)) return true;
+            const hostname = hostnameOf(text);
+            return !!hostname && (hostname.startsWith('[') || /^\d+\.\d+\.\d+\.\d+$/.test(hostname));
+        }
+
+        const MAX_INPUT_PARTS = 100;
+
+        // Up to MAX_TABS domains from text separated by whitespace, commas or semicolons, cleaned, without
+        // duplicates, looking at no more than MAX_INPUT_PARTS entries. `skipped` counts the entries that were
+        // not valid domains; `overflow` says entries were left over once the list stopped.
+        function parseInputList(raw) {
+            const parts = (typeof raw === 'string' ? raw : '').split(/[\s,;]+/).filter(Boolean);
+            const names = [];
+            let skipped = 0;
+            let examined = 0;
+            while (examined < parts.length && examined < MAX_INPUT_PARTS && names.length < MAX_TABS) {
+                const name = cleanInput(parts[examined++]);
+                if (!name) skipped++;
+                else if (!names.includes(name)) names.push(name);
+            }
+            return { names: names, skipped: skipped, overflow: examined < parts.length };
+        }
+
+        // What a list of domains left out, as a status message, or null when nothing was dropped.
+        function droppedMessage(parsed) {
+            if (parsed.overflow) return 'Only the first ' + MAX_TABS + ' domains were opened';
+            if (parsed.skipped === 1) return "Skipped 1 entry that isn't a valid domain";
+            if (parsed.skipped > 1) return 'Skipped ' + parsed.skipped + " entries that aren't valid domains";
+            return null;
+        }
+
+        // Punycode (RFC 3492) decoding of one label's part after "xn--". Throws on input that is not Punycode.
+        function decodePunycode(input) {
+            const base = 36, tMin = 1, tMax = 26, skew = 38, damp = 700;
+            const adapt = (delta, points, first) => {
+                delta = first ? Math.floor(delta / damp) : Math.floor(delta / 2);
+                delta += Math.floor(delta / points);
+                let k = 0;
+                while (delta > ((base - tMin) * tMax) / 2) {
+                    delta = Math.floor(delta / (base - tMin));
+                    k += base;
+                }
+                return k + Math.floor((base - tMin + 1) * delta / (delta + skew));
+            };
+            const digit = code => {
+                if (code >= 48 && code <= 57) return code - 22;
+                if (code >= 65 && code <= 90) return code - 65;
+                if (code >= 97 && code <= 122) return code - 97;
+                throw new Error('Not Punycode');
+            };
+            const basic = Math.max(input.lastIndexOf('-'), 0);
+            const output = Array.from(input.slice(0, basic), ch => ch.codePointAt(0));
+            let n = 128, i = 0, bias = 72;
+            for (let index = basic > 0 ? basic + 1 : 0; index < input.length;) {
+                const start = i;
+                for (let w = 1, k = base; ; k += base) {
+                    if (index >= input.length) throw new Error('Not Punycode');
+                    const d = digit(input.charCodeAt(index++));
+                    i += d * w;
+                    const t = k <= bias ? tMin : k >= bias + tMax ? tMax : k - bias;
+                    if (d < t) break;
+                    w *= base - t;
+                }
+                bias = adapt(i - start, output.length + 1, start === 0);
+                n += Math.floor(i / (output.length + 1));
+                i %= output.length + 1;
+                output.splice(i++, 0, n);
+            }
+            return String.fromCodePoint(...output);
+        }
+
+        // The readable form of an ASCII hostname: each "xn--" label decoded. A label is kept as it is unless
+        // its decoded form encodes back to the same label, so junk never shows as a different name.
+        function readableName(asciiName) {
+            return asciiName.split('.').map(label => {
+                if (!/^xn--/i.test(label)) return label;
+                try {
+                    const decoded = decodePunycode(label.slice(4));
+                    return hostnameOf(decoded) === label.toLowerCase() ? decoded : label;
+                } catch (e) {
+                    return label;
+                }
+            }).join('.');
+        }
+
+        // ---- Requests --------------------------------------------------------
+        function isHttps(href) {
+            try {
+                return new URL(href).protocol === 'https:';
+            } catch (e) {
+                return false;
+            }
+        }
+
+        // Fetches JSON and gives up after REQUEST_TIMEOUT_MS. Rejects on network failure or timeout.
+        async function fetchJson(url, accept) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+            try {
+                const response = await fetch(url, {
+                    headers: accept ? { Accept: accept } : {},
+                    signal: controller.signal
+                });
+                let body = null;
+                if (response.ok) {
+                    try {
+                        body = await response.json();
+                    } catch (e) {
+                        // A timeout while the body arrives is a timeout, not an unreadable record.
+                        if (controller.signal.aborted) throw e;
+                        body = null;
+                    }
+                }
+                return { status: response.status, body: body };
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+
+        function fetchRdap(url) {
+            return fetchJson(url, 'application/rdap+json');
+        }
+
+        // ---- Server list -----------------------------------------------------
+        function readStoredServers() {
+            try {
+                const stored = JSON.parse(localStorage.getItem(SERVERS_KEY));
+                if (stored && typeof stored.fetchedAt === 'number' &&
+                    stored.servers && typeof stored.servers === 'object' && !Array.isArray(stored.servers)) {
+                    return stored;
+                }
+            } catch (e) { /* junk in storage counts as no copy */ }
+            return null;
+        }
+
+        // Turns IANA's { services: [[tlds, urls], …] } into { tld: urls }.
+        function serversFromIana(data) {
+            const servers = {};
+            const services = data && Array.isArray(data.services) ? data.services : [];
+            services.forEach(service => {
+                if (!Array.isArray(service) || !Array.isArray(service[0]) || !Array.isArray(service[1])) return;
+                const urls = service[1].filter(url => typeof url === 'string');
+                service[0].forEach(tld => {
+                    if (typeof tld === 'string') servers[tld.toLowerCase()] = urls;
+                });
+            });
+            return servers;
+        }
+
+        // The server list request in flight, shared by lookups that start together.
+        let serversRequest = null;
+
+        function loadServers() {
+            if (!serversRequest) serversRequest = fetchServers().finally(() => { serversRequest = null; });
+            return serversRequest;
+        }
+
+        async function fetchServers() {
+            const stored = readStoredServers();
+            if (stored && Date.now() - stored.fetchedAt < SERVERS_MAX_AGE_MS) return stored.servers;
+            try {
+                const response = await fetchJson(SERVERS_URL);
+                const servers = serversFromIana(response.body);
+                if (!Object.keys(servers).length) throw new Error('Server list unreadable (' + response.status + ')');
+                try {
+                    localStorage.setItem(SERVERS_KEY, JSON.stringify({ fetchedAt: Date.now(), servers: servers }));
+                } catch (e) { /* private browsing, quota — the list still works for this page */ }
+                return servers;
+            } catch (e) {
+                if (stored) return stored.servers;
+                throw e;
+            }
+        }
+
+        function findServer(servers, name) {
+            const labels = name.split('.');
+            for (let i = 0; i < labels.length; i++) {
+                const tld = labels.slice(i).join('.');
+                if (!Object.prototype.hasOwnProperty.call(servers, tld)) continue;
+                const urls = Array.isArray(servers[tld]) ? servers[tld] : [];
+                const url = urls.find(u => typeof u === 'string' && isHttps(u));
+                if (!url) return null;
+                return { tld: tld, url: url.endsWith('/') ? url : url + '/' };
+            }
+            return null;
+        }
+
+        // ---- Lookup ----------------------------------------------------------
+        function failureMessage(status, name, host) {
+            if (status === 400) return 'The registry rejected ' + readableName(name) + ' as not a valid domain';
+            if (status === 429) return 'The registry is rate limiting requests — try again shortly';
+            return 'The registry had a problem (error ' + status + ') — try again shortly';
+        }
+
+        // Why a request to `host` never got an answer: no connection, too slow, or refused.
+        function requestFailureMessage(error, host) {
+            if (navigator.onLine === false) return 'You appear to be offline — check your connection and try again';
+            if (error && (error.name === 'AbortError' || error.name === 'TimeoutError')) return host + ' took too long to answer — try again';
+            return 'Could not reach ' + host + ' — it may be down or may not allow lookups from a browser';
+        }
+
+        function noServerMessage(name) {
+            const ending = readableName(name.split('.').pop());
+            return "Can't look up ." + ending + ' domains — no lookup service (RDAP) is listed for .' + ending +
+                ". If that isn't the ending you meant, check the spelling";
+        }
+
+        function noRegistrationMessage(name) {
+            return 'No registration found for ' + readableName(name);
+        }
+
+        function hasRegistrationEvent(record) {
+            return Array.isArray(record.events) &&
+                record.events.some(event => event && event.eventAction === 'registration');
+        }
+
+        // The names a lookup asks for, longest first: the asked name cut to the TLD's labels plus three
+        // (registries such as .au hold names like dpc.vic.gov.au), then each parent down to two labels,
+        // so no lookup makes more than three or four requests.
+        function namesToTry(name, tld) {
+            const labels = name.split('.');
+            const keep = tld.split('.').length + 3;
+            const names = [];
+            for (let i = Math.max(0, labels.length - keep); i <= labels.length - 2; i++) names.push(labels.slice(i).join('.'));
+            return names;
+        }
+
+        // Leftmost labels of the shared suffixes registries sell names under, such as co.uk and com.au.
+        const CATEGORY_LABELS = new Set(['co', 'com', 'net', 'org', 'gov', 'edu', 'ac', 'mil', 'or', 'ne', 'go', 'gob', 'gouv',
+            'id', 'asn', 'ltd', 'plc', 'me', 'sch', 'nhs', 'police', 'nom', 'info', 'biz', 'int', 'nic']);
+
+        // Whether a record answers for `asked`. A name the tool arrived at, by shortening or through the
+        // registry's own ldhName, is taken for a shared suffix such as co.uk (which answers with a record
+        // but was never registered) when its record has no registration event and its leftmost label is
+        // a category label. Some registries, such as .au, give no registration event for real domains.
+        function registrationFound(asked, name, record) {
+            return name === asked || hasRegistrationEvent(record) || !CATEGORY_LABELS.has(name.split('.')[0]);
+        }
+
+        // The registrar's own RDAP record, as linked from the registry record.
+        function findRegistrarLink(record) {
+            const links = Array.isArray(record.links) ? record.links : [];
+            const link = links.find(l => l && l.rel === 'related' &&
+                typeof l.href === 'string' && isHttps(l.href) &&
+                typeof l.type === 'string' && l.type.includes('rdap'));
+            return link ? link.href : null;
+        }
+
+        // Some registries answer a subdomain with the record of its registered domain, so `name` becomes
+        // the record's ldhName, but only when that is the asked name itself or one of its parents.
+        function registeredName(asked, name, record) {
+            const ldhName = typeof record.ldhName === 'string' ? record.ldhName.toLowerCase().replace(/\.$/, '') : '';
+            if (!ldhName || cleanInput(ldhName) !== ldhName) return name;
+            return asked === ldhName || asked.endsWith('.' + ldhName) ? ldhName : name;
+        }
+
+        // An 'error' LookupResult for `asked`; lookupDomain fills it in as it learns more.
+        // `retryable` is false when asking again cannot help.
+        function failedResult(asked, message) {
+            return {
+                asked: asked, name: asked, state: 'error', message: message, retryable: true, note: null,
+                registry: null, registryHost: null,
+                registrar: null, registrarHost: null, registrarNote: null
+            };
+        }
+
+        // Asks the registry for `asked`, dropping leading labels until a registered domain answers.
+        async function lookupDomain(asked) {
+            const result = failedResult(asked, null);
+            const noRegistration = () => {
+                result.state = 'none';
+                result.message = noRegistrationMessage(asked);
+                return result;
+            };
+
+            let servers;
+            try {
+                servers = await loadServers();
+            } catch (e) {
+                result.message = requestFailureMessage(e, new URL(SERVERS_URL).host);
+                return result;
+            }
+
+            const server = findServer(servers, asked);
+            if (!server) {
+                result.message = noServerMessage(asked);
+                result.retryable = false;
+                return result;
+            }
+            const registryHost = new URL(server.url).host;
+
+            const names = namesToTry(asked, server.tld);
+            let name = null;
+            let record = null;
+            let lastStatus = null;
+            for (const candidate of names) {
+                let response;
+                try {
+                    response = await fetchRdap(server.url + 'domain/' + candidate);
+                } catch (e) {
+                    result.message = requestFailureMessage(e, registryHost);
+                    return result;
+                }
+                if (response.status === 200) {
+                    if (!response.body || typeof response.body !== 'object') {
+                        result.message = 'The registry sent a record that could not be read';
+                        return result;
+                    }
+                    name = candidate;
+                    record = response.body;
+                    break;
+                }
+                if (response.status !== 404 && response.status !== 400) {
+                    result.message = failureMessage(response.status, candidate, registryHost);
+                    return result;
+                }
+                lastStatus = response.status;
+            }
+
+            if (!record) {
+                // Only the name exactly as typed can be rejected as invalid; a parent that is rejected was never registered.
+                if (lastStatus === 400 && names.length === 1 && names[0] === asked) {
+                    result.message = failureMessage(400, asked, registryHost);
+                    return result;
+                }
+                return noRegistration();
+            }
+
+            name = registeredName(asked, name, record);
+            if (!registrationFound(asked, name, record)) return noRegistration();
+
+            result.state = 'ok';
+            result.name = name;
+            result.registry = record;
+            result.registryHost = registryHost;
+            if (name !== asked) result.note = 'Showing ' + readableName(name) + ', the registered domain for ' + readableName(asked);
+
+            const registrarUrl = findRegistrarLink(record);
+            if (registrarUrl) {
+                try {
+                    const response = await fetchRdap(registrarUrl);
+                    if (response.status === 200 && response.body && typeof response.body === 'object') {
+                        result.registrar = response.body;
+                        result.registrarHost = new URL(registrarUrl).host;
+                    }
+                } catch (e) { /* reported through registrarNote below */ }
+                if (!result.registrar) result.registrarNote = "The registrar's record could not be loaded";
+            }
+            return result;
+        }
+
+        // ---- Summary ---------------------------------------------------------
+        const DAY_MS = 86400000;
+        const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+        const CONTACT_ROLES = [
+            ['registrant', 'Registrant'],
+            ['administrative', 'Administrative'],
+            ['technical', 'Technical'],
+            ['billing', 'Billing'],
+            ['abuse', 'Abuse']
+        ];
+
+        // Plain-language names for the standard RDAP/EPP status codes. Optional spaces also match camelCase codes.
+        const STATUS_LABELS = [
+            [/^(client|server) ?transfer ?prohibited$/, 'Transfer locked'],
+            [/^(client|server) ?delete ?prohibited$/, 'Delete locked'],
+            [/^(client|server) ?update ?prohibited$/, 'Update locked'],
+            [/^(client|server) ?renew ?prohibited$/, 'Renewal locked'],
+            [/^(client|server) ?hold$/, 'On hold (not resolving)'],
+            [/^(active|ok)$/, 'Active'],
+            [/^redemption ?period$/, 'Redemption period'],
+            [/^pending ?delete$/, 'Pending deletion'],
+            [/^pending ?transfer$/, 'Pending transfer'],
+            [/^auto ?renew ?period$/, 'Auto-renew grace period'],
+            [/^inactive$/, 'Inactive (no nameservers)']
+        ];
+
+        // Labels that mean the registration has lapsed whatever the expiry date says.
+        const LAPSED_LABELS = ['Redemption period', 'Pending deletion'];
+
+        function asArray(value) {
+            return Array.isArray(value) ? value : [];
+        }
+
+        // "13 Jan 2001", in UTC.
+        function formatDate(date) {
+            return date.getUTCDate() + ' ' + MONTHS[date.getUTCMonth()] + ' ' + date.getUTCFullYear();
+        }
+
+        // "13 Jan 2001, 20:04 UTC".
+        function formatDateTime(date) {
+            const pad = n => String(n).padStart(2, '0');
+            return formatDate(date) + ', ' + pad(date.getUTCHours()) + ':' + pad(date.getUTCMinutes()) + ' UTC';
+        }
+
+        function plural(amount, unit) {
+            return amount + ' ' + unit + (amount === 1 ? '' : 's');
+        }
+
+        // "29 years ago", "in 1 year 9 months", "in 3 weeks", "today", counted in whole UTC calendar days and months.
+        function relativeTime(date, now) {
+            const utcDay = d => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+            const days = Math.round((utcDay(date) - utcDay(now)) / DAY_MS);
+            if (days === 0) return 'today';
+            const [earlier, later] = days > 0 ? [now, date] : [date, now];
+            let months = (later.getUTCFullYear() - earlier.getUTCFullYear()) * 12 + later.getUTCMonth() - earlier.getUTCMonth();
+            // A day missing from the later month (29 Feb, the 31st) counts as reached on that month's last day.
+            const laterMonthDays = new Date(Date.UTC(later.getUTCFullYear(), later.getUTCMonth() + 1, 0)).getUTCDate();
+            if (later.getUTCDate() < Math.min(earlier.getUTCDate(), laterMonthDays)) months--;
+
+            const span = Math.abs(days);
+            let phrase;
+            if (span < 14) {
+                phrase = plural(span, 'day');
+            } else if (months < 2) {
+                phrase = plural(Math.floor(span / 7), 'week');
+            } else if (months < 12) {
+                phrase = plural(months, 'month');
+            } else if (months < 36) {
+                phrase = plural(Math.floor(months / 12), 'year') + (months % 12 ? ' ' + plural(months % 12, 'month') : '');
+            } else {
+                phrase = plural(Math.floor(months / 12), 'year');
+            }
+            return days > 0 ? 'in ' + phrase : phrase + ' ago';
+        }
+
+        const ENTITY_DEPTH = 3;
+
+        function topEntities(record) {
+            return asArray(record.entities).filter(entity => entity && typeof entity === 'object');
+        }
+
+        // The entities in a record down to ENTITY_DEPTH levels: the abuse contact usually sits inside the registrar.
+        function allEntities(record) {
+            const found = [];
+            const walk = (entities, depth) => entities.forEach(entity => {
+                found.push(entity);
+                if (depth < ENTITY_DEPTH) walk(topEntities(entity), depth + 1);
+            });
+            walk(topEntities(record), 1);
+            return found;
+        }
+
+        // The entity with `role`. Only the abuse contact may be nested; every other role belongs to the
+        // domain only at the top level, so a registrar's own staff are never shown as the domain's contacts.
+        function findEntity(record, role) {
+            const entities = role === 'abuse' ? allEntities(record) : topEntities(record);
+            return entities.find(entity => asArray(entity.roles).includes(role)) || null;
+        }
+
+        // A vCard value as one trimmed string; structured values (such as adr) join their non-empty parts.
+        function vcardText(value) {
+            if (typeof value === 'string') return value.trim();
+            if (!Array.isArray(value)) return '';
+            return value.flat()
+                .filter(part => typeof part === 'string' && part.trim())
+                .map(part => part.trim())
+                .join(', ');
+        }
+
+        const VCARD_FIELDS = { fn: 'name', org: 'org', email: 'email', tel: 'phone', adr: 'address' };
+
+        // Name, organisation, email, phone and address from an entity's jCard; each is a string or null.
+        function vcardFields(entity) {
+            const fields = { name: null, org: null, email: null, phone: null, address: null };
+            const properties = Array.isArray(entity.vcardArray) ? asArray(entity.vcardArray[1]) : [];
+            properties.forEach(property => {
+                if (!Array.isArray(property)) return;
+                const key = Object.prototype.hasOwnProperty.call(VCARD_FIELDS, property[0]) ? VCARD_FIELDS[property[0]] : null;
+                let text = vcardText(property[3]);
+                if (key === 'phone') text = text.replace(/^tel:/i, '');
+                if (key && text && !fields[key]) fields[key] = text;
+            });
+            return fields;
+        }
+
+        // Values registries put in place of withheld data; never shown as contact details.
+        const PLACEHOLDER_PATTERN = /redacted|data protected|gdpr masked|withheld|not disclosed/i;
+
+        // Name, organisation, email, phone and address of an entity with placeholders removed. A redacted
+        // entity (a remark about redaction and no real name, organisation or email) gives nothing at all.
+        function usableFields(entity) {
+            const fields = vcardFields(entity);
+            Object.keys(fields).forEach(key => {
+                if (fields[key] && PLACEHOLDER_PATTERN.test(fields[key])) fields[key] = null;
+            });
+            const redactionRemark = asArray(entity.remarks).some(remark => remark &&
+                [remark.title].concat(asArray(remark.description)).some(text => typeof text === 'string' && /redact/i.test(text)));
+            if (redactionRemark && !fields.name && !fields.org && !fields.email) {
+                Object.keys(fields).forEach(key => { fields[key] = null; });
+            }
+            return fields;
+        }
+
+        // One contact from the entities for a role, in order of preference: each field takes the first
+        // usable value. The contact is redacted when no usable value is left.
+        function contactFrom(entities, role) {
+            const fields = { name: null, org: null, email: null, phone: null, address: null };
+            entities.forEach(entity => {
+                const values = usableFields(entity);
+                Object.keys(fields).forEach(key => {
+                    if (!fields[key] && values[key]) fields[key] = values[key];
+                });
+            });
+            const redacted = Object.values(fields).every(value => value === null);
+            return Object.assign({ role: role, redacted: redacted }, fields);
+        }
+
+        // The entities a role's contact is built from: the registrar's and the registry's, field by field, only
+        // when they are the same party (the abuse desk, or a shared handle); otherwise the registrar's when it
+        // has anything usable, else the registry's, so two parties are never fused into one line.
+        function contactEntities(role, fromRegistrar, fromRegistry) {
+            if (!fromRegistrar || !fromRegistry) return [fromRegistrar || fromRegistry].filter(Boolean);
+            const handle = entity => typeof entity.handle === 'string' ? entity.handle.trim() : '';
+            if (role === 'abuse' || (handle(fromRegistrar) && handle(fromRegistrar) === handle(fromRegistry))) return [fromRegistrar, fromRegistry];
+            return [contactFrom([fromRegistrar], role).redacted ? fromRegistry : fromRegistrar];
+        }
+
+        // The registrar entity with a name, looking in the registry record first.
+        function registrarFrom(records) {
+            for (const record of records) {
+                const entity = findEntity(record, 'registrar');
+                if (!entity) continue;
+                const fields = vcardFields(entity);
+                const name = fields.name || fields.org;
+                if (!name) continue;
+                const ianaId = asArray(entity.publicIds).find(id => id && id.type === 'IANA Registrar ID' &&
+                    (typeof id.identifier === 'string' || typeof id.identifier === 'number'));
+                return { name: name, ianaId: ianaId ? String(ianaId.identifier) : null };
+            }
+            return null;
+        }
+
+        function eventDate(record, action) {
+            const event = asArray(record.events).find(e => e && e.eventAction === action);
+            const date = event && typeof event.eventDate === 'string' ? new Date(event.eventDate) : null;
+            return date && !isNaN(date) ? date : null;
+        }
+
+        function statusCodes(record) {
+            return asArray(record.status).filter(code => typeof code === 'string' && code.trim());
+        }
+
+        function nameserverNames(record) {
+            return asArray(record.nameservers)
+                .map(ns => ns && typeof ns.ldhName === 'string' ? ns.ldhName.trim().toLowerCase().replace(/\.$/, '') : '')
+                .filter(Boolean);
+        }
+
+        function dnssecState(record) {
+            const signed = record.secureDNS && record.secureDNS.delegationSigned;
+            if (typeof signed !== 'boolean') return null;
+            return signed ? 'Signed' : 'Not signed';
+        }
+
+        function statusLabel(code) {
+            const key = code.trim().toLowerCase();
+            const match = STATUS_LABELS.find(([pattern]) => pattern.test(key));
+            return match ? match[1] : code;
+        }
+
+        // One entry per label, keeping every original code that produced it.
+        function groupStatuses(codes) {
+            const groups = [];
+            codes.forEach(code => {
+                const label = statusLabel(code);
+                const group = groups.find(g => g.label === label);
+                if (group) group.codes.push(code);
+                else groups.push({ label: label, codes: [code] });
+            });
+            return groups;
+        }
+
+        // The registry's value, or the registrar's when the registry has none.
+        function preferRegistry(records, read) {
+            const values = records.map(read);
+            const hasValue = value => Array.isArray(value) ? value.length > 0 : value !== null;
+            return values.find(hasValue) || values[0];
+        }
+
+        function withFullStop(text) {
+            return text.endsWith('.') ? text : text + '.';
+        }
+
+        function headlineFor(summary, now) {
+            const sentences = [];
+            let opening = summary.registered ? 'Registered ' + relativeTime(summary.registered, now) : '';
+            if (summary.registrar) opening = (opening || 'Registered') + ' with ' + summary.registrar.name;
+            if (opening) sentences.push(withFullStop(opening));
+            if (summary.expires && summary.expires < now) {
+                sentences.push('Expired ' + relativeTime(summary.expires, now) + '.');
+            } else if (summary.expiry === 'expired') {
+                // A redemption or pending-delete status with an expiry date still ahead.
+                sentences.push('The registration has lapsed.');
+            } else if (summary.expires) {
+                sentences.push('Expires ' + relativeTime(summary.expires, now) + '.');
+            }
+            return sentences.length ? sentences.join(' ') : 'Registered domain.';
+        }
+
+        // The readable facts of an 'ok' LookupResult, merged from the registry and registrar records.
+        function summarise(result, now = new Date()) {
+            const records = [result.registry || {}];
+            if (result.registrar) records.push(result.registrar);
+
+            const summary = {
+                name: result.name,
+                headline: '',
+                notes: [result.note, result.registrarNote].filter(Boolean),
+                expiry: null,
+                registrar: registrarFrom(records),
+                registered: preferRegistry(records, r => eventDate(r, 'registration')),
+                expires: preferRegistry(records, r => eventDate(r, 'expiration')),
+                updated: preferRegistry(records, r => eventDate(r, 'last changed')),
+                // "Registry data" means the registry's own value only.
+                refreshed: eventDate(records[0], 'last update of RDAP database'),
+                // One fixed order for every domain: statuses by label, nameservers as ns1, ns2 … ns10.
+                statuses: groupStatuses(preferRegistry(records, statusCodes)).sort((a, b) => a.label.localeCompare(b.label)),
+                nameservers: preferRegistry(records, nameserverNames).slice().sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+                dnssec: preferRegistry(records, dnssecState),
+                contacts: [],
+                sources: []
+            };
+
+            CONTACT_ROLES.forEach(([role, label]) => {
+                const entities = contactEntities(role,
+                    result.registrar && findEntity(result.registrar, role),
+                    result.registry && findEntity(result.registry, role));
+                if (entities.length) summary.contacts.push(contactFrom(entities, label));
+            });
+
+            if (result.registryHost) summary.sources.push({ host: result.registryHost, kind: 'registry' });
+            if (result.registrarHost) summary.sources.push({ host: result.registrarHost, kind: 'registrar' });
+
+            const lapsed = summary.statuses.some(status => LAPSED_LABELS.includes(status.label));
+            if (lapsed || (summary.expires && summary.expires < now)) {
+                summary.expiry = 'expired';
+            } else if (summary.expires && summary.expires - now <= EXPIRY_WARNING_DAYS * DAY_MS) {
+                summary.expiry = 'soon';
+            }
+            summary.headline = headlineFor(summary, now);
+            return summary;
+        }
+
+        // The label/value rows of a summary in display order; rows with no data are left out.
+        // Each value may carry a title (shown on hover) and a date (shown with a relative phrase).
+        function summaryRows(summary) {
+            const rows = [];
+            if (summary.registrar) {
+                const iana = summary.registrar.ianaId ? ' · IANA ID ' + summary.registrar.ianaId : '';
+                rows.push({ label: 'Registrar', values: [{ text: summary.registrar.name + iana }] });
+            }
+            [['Registered', summary.registered], ['Expires', summary.expires], ['Updated', summary.updated]].forEach(([label, date]) => {
+                if (date) rows.push({ label: label, values: [{ text: formatDate(date), title: date.toISOString(), date: date }] });
+            });
+            if (summary.statuses.length) {
+                rows.push({ label: 'Status', values: summary.statuses.map(s => ({ text: s.label, title: s.codes.join(', ') })) });
+            }
+            if (summary.nameservers.length) {
+                rows.push({ label: 'Nameservers', list: true, values: summary.nameservers.map(ns => ({ text: ns })) });
+            }
+            if (summary.dnssec) rows.push({ label: 'DNSSEC', values: [{ text: summary.dnssec }] });
+            return rows;
+        }
+
+        // A contact's values in one line; a value repeated in different case or punctuation shows once.
+        function contactText(contact) {
+            if (contact.redacted) return 'Redacted for privacy';
+            const key = value => value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+            return [contact.name, contact.org, contact.email, contact.phone, contact.address]
+                .filter((value, i, all) => value && all.findIndex(other => other && key(other) === key(value)) === i)
+                .join(' · ');
+        }
+
+        function sourcesText(summary) {
+            return 'Sources: ' + summary.sources.map(s => s.host + ' (' + s.kind + ')').join(' · ');
+        }
+
+        // The readable name, followed by the ASCII form in brackets when the two differ.
+        function nameWithAscii(name) {
+            const readable = readableName(name);
+            return readable === name ? name : readable + ' (' + name + ')';
+        }
+
+        // Plain text for Copy summary.
+        function summaryText(summary) {
+            const lines = [nameWithAscii(summary.name)].concat(summary.notes, [summary.headline, '']);
+            summaryRows(summary).forEach(row => {
+                lines.push(row.label + ': ' + row.values.map(v => v.text).join(row.list ? ', ' : ' · '));
+            });
+            if (summary.contacts.length) {
+                lines.push('', 'Contacts');
+                summary.contacts.forEach(contact => lines.push(contact.role + ': ' + contactText(contact)));
+            }
+            if (summary.sources.length) lines.push('', sourcesText(summary));
+            return lines.join('\n');
+        }
+
+        // ---- Rendering -------------------------------------------------------
+        function textElement(tag, className, text) {
+            const el = document.createElement(tag);
+            if (className) el.className = className;
+            el.textContent = text;
+            return el;
+        }
+
+        // A record as indented JSON. Throws when the record is nested too deep to turn into text.
+        function recordText(record) {
+            return JSON.stringify(record, null, 2);
+        }
+
+        function rawSection(title, record) {
+            const json = recordText(record);
+            const details = document.createElement('details');
+            details.className = 'whois-raw';
+            details.appendChild(textElement('summary', '', title));
+
+            const body = document.createElement('div');
+            body.className = 'whois-raw-body';
+            const actions = document.createElement('div');
+            actions.className = 'whois-raw-actions';
+            const copy = textElement('button', 'small', 'Copy');
+            copy.setAttribute('aria-label', 'Copy ' + title.toLowerCase());
+            copy.addEventListener('click', () => copyText(json));
+            actions.appendChild(copy);
+            body.appendChild(actions);
+            body.appendChild(textElement('pre', '', json));
+            details.appendChild(body);
+            return details;
+        }
+
+        // The raw record sections of a result. Throws when a record cannot be turned into text (nested too deep).
+        function rawSections(result) {
+            const sections = document.createDocumentFragment();
+            if (result.registry) sections.appendChild(rawSection('Raw registry record', result.registry));
+            if (result.registrar) sections.appendChild(rawSection('Raw registrar record', result.registrar));
+            return sections;
+        }
+
+        // The badge for an expiry worth flagging, or null.
+        function expiryBadge(summary) {
+            if (summary.expiry === 'soon') return textElement('span', 'badge warn', 'Expires soon');
+            if (summary.expiry === 'expired') return textElement('span', 'badge err', 'Expired');
+            return null;
+        }
+
+        // One label/value row; `data-row` names it for checks and later views.
+        function factRow(label, className) {
+            const row = document.createElement('div');
+            row.className = className;
+            row.dataset.row = label;
+            row.appendChild(textElement('dt', '', label));
+            const value = document.createElement('dd');
+            row.appendChild(value);
+            return { row: row, value: value };
+        }
+
+        function summaryCard(summary, now) {
+            const card = document.createElement('section');
+            card.className = 'card whois-summary';
+
+            const header = document.createElement('div');
+            header.className = 'card-header';
+            const heading = textElement('h2', 'whois-summary-name', readableName(summary.name));
+            if (heading.textContent !== summary.name) heading.appendChild(textElement('span', 'whois-ascii-name', summary.name));
+            header.appendChild(heading);
+            header.appendChild(textElement('span', 'spacer', ''));
+            const copySummary = textElement('button', 'small', 'Copy summary');
+            copySummary.addEventListener('click', () => copyText(summaryText(summary)));
+            header.appendChild(copySummary);
+            card.appendChild(header);
+
+            const body = document.createElement('div');
+            body.className = 'card-body';
+            const headline = textElement('p', 'whois-headline', summary.headline);
+            const badge = expiryBadge(summary);
+            if (badge) headline.appendChild(badge);
+            body.appendChild(headline);
+
+            const facts = document.createElement('dl');
+            facts.className = 'whois-facts';
+            summaryRows(summary).forEach(row => {
+                const { row: rowEl, value } = factRow(row.label, 'whois-fact');
+                if (row.list) {
+                    const list = document.createElement('ul');
+                    list.className = 'whois-ns-list';
+                    row.values.forEach(v => list.appendChild(textElement('li', '', v.text)));
+                    const copy = textElement('button', 'small', 'Copy');
+                    copy.setAttribute('aria-label', 'Copy ' + row.label.toLowerCase());
+                    copy.addEventListener('click', () => copyText(row.values.map(v => v.text).join('\n')));
+                    value.classList.add('whois-fact-list');
+                    value.appendChild(list);
+                    value.appendChild(copy);
+                } else {
+                    row.values.forEach((v, i) => {
+                        if (i > 0) value.appendChild(document.createTextNode(' · '));
+                        const part = textElement('span', '', v.text);
+                        if (v.title) part.title = v.title;
+                        value.appendChild(part);
+                        if (v.date) value.appendChild(textElement('span', 'whois-relative', '(' + relativeTime(v.date, now) + ')'));
+                    });
+                }
+                facts.appendChild(rowEl);
+            });
+            body.appendChild(facts);
+
+            if (summary.contacts.length) {
+                body.appendChild(textElement('h3', 'whois-subheading', 'Contacts'));
+                const contacts = document.createElement('dl');
+                contacts.className = 'whois-facts';
+                summary.contacts.forEach(contact => {
+                    const { row, value } = factRow(contact.role, 'whois-fact whois-contact');
+                    value.textContent = contactText(contact);
+                    if (contact.redacted) value.className = 'whois-redacted';
+                    contacts.appendChild(row);
+                });
+                body.appendChild(contacts);
+            }
+
+            const footer = document.createElement('div');
+            footer.className = 'whois-summary-footer';
+            const provenance = document.createElement('div');
+            if (summary.sources.length) provenance.appendChild(textElement('p', '', sourcesText(summary)));
+            if (summary.refreshed) {
+                provenance.appendChild(textElement('p', '', 'Registry data last refreshed ' + formatDateTime(summary.refreshed)));
+            }
+            footer.appendChild(provenance);
+            const dnsLink = textElement('a', '', 'DNS records →');
+            dnsLink.href = 'dns-lookup.html?domain=' + encodeURIComponent(summary.name);
+            footer.appendChild(dnsLink);
+            body.appendChild(footer);
+
+            card.appendChild(body);
+            return card;
+        }
+
+        const UNDISPLAYABLE_MESSAGE = 'This record could not be displayed';
+
+        // A result the page cannot show counts as a failed lookup: records that cannot be turned into text
+        // are dropped, and a record that cannot be summarised keeps its raw records.
+        function displayableResult(result) {
+            if (result.state !== 'ok') return result;
+            const failed = Object.assign({}, result, { state: 'error', message: UNDISPLAYABLE_MESSAGE });
+            try {
+                [result.registry, result.registrar].forEach(record => record && recordText(record));
+            } catch (e) {
+                return Object.assign(failed, { registry: null, registrar: null });
+            }
+            try {
+                summarise(result);
+                return result;
+            } catch (e) {
+                return failed;
+            }
+        }
+
+        // The "Try again" button for a failed tab; it looks the tab up again. The button goes away with the
+        // failure, so focus moves to the domain's pill, or to its column heading while comparing.
+        function retryButton(tabName) {
+            const button = textElement('button', 'small', 'Try again');
+            button.addEventListener('click', () => {
+                const tab = findTab(tabName);
+                if (!tab || tab.status === 'loading') return;
+                if (state.view === 'compare') {
+                    // Queued like any other column, so no more than COMPARE_CONCURRENCY lookups run at once.
+                    tab.status = 'idle';
+                    renderTabChange(tab);
+                    fetchCompareColumns();
+                    const heading = compareHeading(tabName);
+                    if (heading) heading.querySelector('button').focus();
+                } else {
+                    fetchTab(tabName, true);
+                    focusTabAt(state.tabs.indexOf(tab));
+                }
+            });
+            return button;
+        }
+
+        // A failure, marked as one in words as well as colour, with Try again when asking again can help.
+        function errorBlock(message, tabName, retryable) {
+            const block = document.createElement('div');
+            block.className = 'whois-error';
+            const text = document.createElement('div');
+            text.appendChild(textElement('h2', 'whois-error-label', 'Error'));
+            text.appendChild(textElement('p', 'whois-message', message));
+            block.appendChild(text);
+            if (retryable) block.appendChild(retryButton(tabName));
+            return block;
+        }
+
+        function renderResult(result, tabName) {
+            els.result.textContent = '';
+            if (result.state === 'none') {
+                els.result.appendChild(textElement('p', 'whois-message', result.message));
+                els.result.appendChild(textElement('p', 'whois-note', 'This does not guarantee the domain is available.'));
+                return;
+            }
+            let shown = null;
+            if (result.state === 'ok') {
+                try {
+                    const now = new Date();
+                    const summary = summarise(result, now);
+                    shown = document.createDocumentFragment();
+                    summary.notes.forEach(note => shown.appendChild(textElement('p', 'whois-note', note)));
+                    shown.appendChild(summaryCard(summary, now));
+                    shown.appendChild(rawSections(result));
+                } catch (e) {
+                    shown = null;
+                }
+            }
+            if (!shown) {
+                const message = result.state === 'ok' ? UNDISPLAYABLE_MESSAGE : result.message;
+                shown = document.createDocumentFragment();
+                shown.appendChild(errorBlock(message, tabName, result.retryable !== false));
+                try {
+                    shown.appendChild(rawSections(result));
+                } catch (e) { /* records too deep to turn into text: the error stands alone */ }
+            }
+            els.result.appendChild(shown);
+        }
+
+        // The selected tab's lookup, or nothing when no tab is open.
+        function renderActive() {
+            els.result.textContent = '';
+            const tab = findTab(state.active);
+            if (!tab) return;
+            if (tab.status === 'loading') {
+                els.result.appendChild(textElement('p', 'whois-message', 'Looking up ' + readableName(tab.name) + '…'));
+            } else if (tab.result) {
+                renderResult(tab.result, tab.name);
+            }
+        }
+
+        // ---- Compare ---------------------------------------------------------
+        const COMPARE_LABELS = ['Registrar', 'Registered', 'Expires', 'Updated', 'Status', 'Nameservers', 'DNSSEC', 'Registrant'];
+
+        // The summary behind a compare column, or null while the tab has no registration to show.
+        function columnSummary(tab, now) {
+            return tab.status === 'done' && tab.result.state === 'ok' ? summarise(tab.result, now) : null;
+        }
+
+        // Rows whose values are names, which may wrap between words; every other value stays on one line.
+        const WRAPPING_LABELS = ['Registrar', 'Registrant'];
+
+        // The note of a column whose registrar record could not be loaded, or null.
+        function partialNote(tab) {
+            return tab.status === 'done' && tab.result.state === 'ok' ? tab.result.registrarNote : null;
+        }
+
+        // A tab's cells, one per COMPARE_LABELS entry, with several values on separate lines.
+        // Without a registration the first cell says why (or that its lookup is queued or running) and the rest stay empty.
+        function compareColumn(tab, summary) {
+            const cells = COMPARE_LABELS.map(() => '');
+            if (!summary) {
+                cells[0] = tab.status === 'done' ? tab.result.message : tab.status === 'loading' ? 'Loading…' : 'Waiting…';
+                return cells;
+            }
+            summaryRows(summary).forEach(row => {
+                const i = COMPARE_LABELS.indexOf(row.label);
+                if (i >= 0) cells[i] = row.values.map(v => v.text).join('\n');
+            });
+            // The registrar's name alone keeps the column narrow; the IANA ID stays in the single view.
+            if (summary.registrar) cells[COMPARE_LABELS.indexOf('Registrar')] = summary.registrar.name;
+            const registrant = summary.contacts.find(contact => contact.role === 'Registrant');
+            if (registrant) {
+                cells[COMPARE_LABELS.indexOf('Registrant')] = registrant.redacted ? 'Redacted' : registrant.name || registrant.org || '';
+            }
+            return cells;
+        }
+
+        function compareRows(tabs) {
+            const now = new Date();
+            const columns = tabs.map(tab => compareColumn(tab, columnSummary(tab, now)));
+            return COMPARE_LABELS.map((label, i) => ({ label: label, cells: columns.map(cells => cells[i]) }));
+        }
+
+        // Tab-separated text that pastes into a spreadsheet as a grid: a header row of names, then
+        // one line per row, with several values in a cell joined by commas. Line breaks and tabs inside
+        // values are replaced too, so no value can break the grid.
+        function compareText(tabs) {
+            const flatten = text => text.replace(/\t/g, ' ').replace(/\r\n|\r|\n/g, ', ');
+            const lines = [[''].concat(tabs.map(tab => readableName(tab.name) + (partialNote(tab) ? ' (partial)' : ''))).join('\t')];
+            compareRows(tabs).forEach(row => lines.push([row.label].concat(row.cells).map(flatten).join('\t')));
+            return lines.join('\n');
+        }
+
+        // The table's frame: a heading button per domain; renderCompare fills the body.
+        function compareCard(names) {
+            const card = document.createElement('section');
+            card.className = 'card whois-compare';
+            card.dataset.names = names.join(',');
+
+            const header = document.createElement('div');
+            header.className = 'card-header';
+            const title = textElement('h2', 'whois-compare-title', 'Compare');
+            title.id = 'compare-title';
+            header.appendChild(title);
+            header.appendChild(textElement('span', 'spacer', ''));
+            const copy = textElement('button', 'small', 'Copy table');
+            copy.addEventListener('click', () => copyText(compareText(state.tabs)));
+            header.appendChild(copy);
+            card.appendChild(header);
+
+            // The frame carries the fades that show more columns are hidden to either side.
+            const frame = document.createElement('div');
+            frame.className = 'whois-compare-frame';
+            const scroller = document.createElement('div');
+            scroller.className = 'scroll-x';
+            scroller.addEventListener('scroll', () => updateScrollFades(card));
+            const table = document.createElement('table');
+            table.className = 'whois-compare-table';
+            table.setAttribute('aria-labelledby', 'compare-title');
+            table.style.setProperty('--whois-columns', names.length);
+
+            const headRow = table.createTHead().insertRow();
+            headRow.appendChild(textElement('td', 'whois-compare-corner', ''));
+            names.forEach(name => {
+                const th = document.createElement('th');
+                th.scope = 'col';
+                th.dataset.name = name;
+                const open = textElement('button', 'whois-compare-domain', readableName(name));
+                if (open.textContent !== name) open.title = name;
+                // The table goes away, so focus moves to the domain's pill.
+                open.addEventListener('click', () => {
+                    selectTab(name);
+                    focusTabAt(state.tabs.findIndex(tab => tab.name === name));
+                });
+                th.appendChild(open);
+                headRow.appendChild(th);
+            });
+
+            table.createTBody();
+            scroller.appendChild(table);
+            frame.appendChild(scroller);
+            card.appendChild(frame);
+            return card;
+        }
+
+        // Shows the left fade once scrolled away from the start and the right one until scrolled to the end.
+        function updateScrollFades(card) {
+            const frame = card.querySelector('.whois-compare-frame');
+            const scroller = frame.querySelector('.scroll-x');
+            const hidden = scroller.scrollWidth - scroller.clientWidth;
+            const labelsEnd = frame.querySelector('.whois-compare-corner').getBoundingClientRect().right - frame.getBoundingClientRect().left;
+            frame.style.setProperty('--whois-fade-start', labelsEnd + 'px');
+            frame.classList.toggle('whois-fade-left', scroller.scrollLeft > 1);
+            frame.classList.toggle('whois-fade-right', scroller.scrollLeft < hidden - 1);
+        }
+
+        // Marks each heading whose registrar record failed with a Partial badge, and says so in its button's name.
+        function markPartialColumns(card) {
+            card.querySelectorAll('thead th[scope="col"]').forEach(th => {
+                const note = partialNote(findTab(th.dataset.name));
+                const button = th.querySelector('button');
+                const badge = th.querySelector('.badge');
+                if (badge) badge.remove();
+                if (!note) {
+                    button.removeAttribute('aria-label');
+                    return;
+                }
+                const partial = textElement('span', 'badge warn', 'Partial');
+                partial.title = note;
+                th.appendChild(partial);
+                button.setAttribute('aria-label', button.textContent + ', partial: ' + note);
+            });
+        }
+
+        // Redraws the table body inside a lasting frame, so keyboard focus and sideways scrolling survive
+        // as columns arrive; the frame is rebuilt only when the open domains change. A column with no
+        // facts shows its message once, in a cell spanning every row.
+        function renderCompare() {
+            const names = state.tabs.map(tab => tab.name);
+            let card = els.result.querySelector('.whois-compare');
+            if (!card || card.dataset.names !== names.join(',')) {
+                els.result.textContent = '';
+                card = compareCard(names);
+                els.result.appendChild(card);
+            }
+            const now = new Date();
+            const summaries = state.tabs.map(tab => columnSummary(tab, now));
+            const columns = state.tabs.map((tab, i) => compareColumn(tab, summaries[i]));
+            const body = card.querySelector('tbody');
+            body.textContent = '';
+            COMPARE_LABELS.forEach((label, i) => {
+                const row = body.insertRow();
+                row.dataset.row = label;
+                const th = textElement('th', '', label);
+                th.scope = 'row';
+                row.appendChild(th);
+                columns.forEach((cells, column) => {
+                    const summary = summaries[column];
+                    if (!summary) {
+                        if (i > 0) return;
+                        const tab = state.tabs[column];
+                        const message = textElement('td', 'whois-compare-message', cells[0]);
+                        message.rowSpan = COMPARE_LABELS.length;
+                        if (tab.status === 'done' && tab.result.state === 'error' && tab.result.retryable !== false) {
+                            message.appendChild(document.createElement('br'));
+                            message.appendChild(retryButton(tab.name));
+                        }
+                        row.appendChild(message);
+                        return;
+                    }
+                    // An empty fact shows a muted dash; Copy table keeps it empty.
+                    const cell = textElement('td', cells[i] ? '' : 'whois-compare-empty', cells[i] || '—');
+                    if (WRAPPING_LABELS.includes(label)) cell.classList.add('whois-compare-wraps');
+                    const badge = label === 'Expires' && expiryBadge(summary);
+                    if (badge) cell.appendChild(badge);
+                    row.appendChild(cell);
+                });
+            });
+            markPartialColumns(card);
+            revealAddedColumn();
+            updateScrollFades(card);
+        }
+
+        // The marker is drawn after the name; `spoken` says the same in words for screen readers and tooltips.
+        const TAB_STATES = {
+            idle: { marker: '', spoken: 'not loaded yet' },
+            loading: { marker: '…', spoken: 'loading' },
+            failed: { marker: '!', spoken: 'lookup failed' },
+            done: { marker: '', spoken: '' }
+        };
+
+        function tabState(tab) {
+            if (tab.status === 'done' && tab.result && tab.result.state === 'error') return 'failed';
+            return tab.status;
+        }
+
+        function tabButtons() {
+            return Array.from(els.tabs.querySelectorAll('.whois-tab .chip'));
+        }
+
+        // Focuses the tab at `index`, or the last one when fewer are left; the input when none are.
+        function focusTabAt(index) {
+            const buttons = tabButtons();
+            if (buttons.length) buttons[Math.max(0, Math.min(index, buttons.length - 1))].focus();
+            else els.domain.focus();
+        }
+
+        function renderTabs() {
+            // Rebuilding the row would drop keyboard focus, so note which domain and which of its buttons had it.
+            const wrappers = Array.from(els.tabs.querySelectorAll('.whois-tab'));
+            const focusIndex = wrappers.findIndex(wrapper => wrapper.contains(document.activeElement));
+            const focusName = focusIndex >= 0 ? wrappers[focusIndex].dataset.name : null;
+            const focusClose = focusIndex >= 0 && document.activeElement.classList.contains('whois-tab-close');
+
+            // The Compare button stays in place at the end of the row; only the domain pills are rebuilt.
+            wrappers.forEach(wrapper => wrapper.remove());
+            els.tabs.hidden = !state.tabs.length;
+            els.compare.hidden = state.tabs.length < 2;
+            els.compare.setAttribute('aria-pressed', String(state.view === 'compare'));
+            state.tabs.forEach(tab => {
+                // While comparing no single domain is selected.
+                const selected = state.view === 'single' && tab.name === state.active;
+                const look = tabState(tab);
+                const wrapper = document.createElement('div');
+                wrapper.className = 'whois-tab whois-tab-' + look + (selected ? ' whois-tab-selected' : '');
+                wrapper.dataset.name = tab.name;
+
+                const readable = readableName(tab.name);
+                const button = textElement('button', 'chip', readable);
+                const marker = textElement('span', 'whois-tab-marker', TAB_STATES[look].marker);
+                marker.setAttribute('aria-hidden', 'true');
+                button.appendChild(marker);
+                button.setAttribute('aria-pressed', String(selected));
+                const spoken = TAB_STATES[look].spoken;
+                button.setAttribute('aria-label', spoken ? readable + ', ' + spoken : readable);
+                // The tooltip gives the ASCII form of an international name, and the state in words.
+                const title = [readable !== tab.name ? tab.name : '', spoken ? spoken.charAt(0).toUpperCase() + spoken.slice(1) : '']
+                    .filter(Boolean).join(' — ');
+                if (title) button.title = title;
+                button.addEventListener('click', () => selectTab(tab.name));
+
+                const close = textElement('button', 'whois-tab-close', '×');
+                close.setAttribute('aria-label', 'Close ' + readable);
+                close.addEventListener('click', event => {
+                    // The second click of a double click would land on the next tab's ×, which slides under the pointer.
+                    if (event.detail > 1) return;
+                    focusTabAt(closeTab(tab.name));
+                });
+
+                wrapper.appendChild(button);
+                wrapper.appendChild(close);
+                els.tabs.insertBefore(wrapper, els.compare);
+            });
+
+            const rebuilt = Array.from(els.tabs.querySelectorAll('.whois-tab'));
+            if (focusIndex >= 0 && rebuilt.length) {
+                // The same domain if it is still open, otherwise whichever tab now sits in its place.
+                const wrapper = rebuilt.find(w => w.dataset.name === focusName) || rebuilt[Math.min(focusIndex, rebuilt.length - 1)];
+                wrapper.children[focusClose ? 1 : 0].focus();
+            }
+        }
+
+        function render() {
+            renderTabs();
+            if (state.view === 'compare') renderCompare();
+            else renderActive();
+        }
+
+        // ---- Tabs ------------------------------------------------------------
+        function findTab(name) {
+            return state.tabs.find(tab => tab.name === name) || null;
+        }
+
+        // Adds a tab for each name not already open, up to MAX_TABS, then selects and fetches the last one;
+        // in compare view the tabs are fetched as columns instead. Names already open are looked up again.
+        // Returns whether any name was refused because MAX_TABS were open.
+        function openDomains(names) {
+            let target = null;
+            let refused = false;
+            names.forEach(name => {
+                const open = findTab(name);
+                if (open) {
+                    // Queued again, so the compare view looks it up afresh.
+                    if (open.status === 'done' && state.view === 'compare') open.status = 'idle';
+                } else if (state.tabs.length >= MAX_TABS) {
+                    refused = true;
+                    return;
+                } else {
+                    state.tabs.push({ name: name, status: 'idle', result: null });
+                }
+                target = name;
+            });
+            if (!target) return refused;
+            // While comparing, the domains join as columns and load alongside the others.
+            if (state.view === 'compare') {
+                columnToReveal = target;
+                saveState();
+                render();
+                fetchCompareColumns();
+                return refused;
+            }
+            selectTab(target);
+            fetchTab(target, true);
+            return refused;
+        }
+
+        function compareHeading(name) {
+            return Array.from(els.result.querySelectorAll('.whois-compare thead th[scope="col"]')).find(th => th.dataset.name === name) || null;
+        }
+
+        // The column added while comparing; it is scrolled into view after every redraw until its lookup is done,
+        // because its values widen it only once they arrive.
+        let columnToReveal = null;
+
+        function revealAddedColumn() {
+            if (!columnToReveal) return;
+            const heading = compareHeading(columnToReveal);
+            if (heading) heading.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            const tab = findTab(columnToReveal);
+            if (!tab || tab.status === 'done') columnToReveal = null;
+        }
+
+        function selectTab(name) {
+            if (!findTab(name)) return;
+            els.domain.value = readableName(name);
+            // Already on screen: redrawing would close any raw record the user has opened.
+            if (state.active === name && state.view === 'single') {
+                fetchTab(name);
+                return;
+            }
+            state.active = name;
+            state.view = 'single';
+            saveState();
+            render();
+            fetchTab(name);
+        }
+
+        // Returns the position the tab had, so the caller can move focus to the tab now in its place.
+        function closeTab(name) {
+            const index = state.tabs.findIndex(tab => tab.name === name);
+            if (index < 0) return index;
+            state.tabs.splice(index, 1);
+            if (state.active === name) {
+                const neighbour = state.tabs[index] || state.tabs[index - 1];
+                state.active = neighbour ? neighbour.name : null;
+                els.domain.value = state.active ? readableName(state.active) : '';
+            }
+            // One tab is nothing to compare: show it on its own.
+            if (state.tabs.length < 2) state.view = 'single';
+            saveState();
+            render();
+            if (state.view === 'single') fetchTab(state.active);
+            return index;
+        }
+
+        // Shows every open tab side by side and looks up the ones not fetched yet.
+        function showCompare() {
+            if (state.tabs.length < 2) return;
+            state.view = 'compare';
+            saveState();
+            render();
+            fetchCompareColumns();
+        }
+
+        // Pressing Compare again returns to the domain that was selected before.
+        function toggleCompare() {
+            if (state.view === 'compare') selectTab(state.active);
+            else showCompare();
+        }
+
+        // Lookups in flight, including those of tabs closed since they started.
+        let runningLookups = 0;
+
+        // Starts lookups for tabs not fetched yet, in tab order, keeping at most COMPARE_CONCURRENCY running.
+        function fetchCompareColumns() {
+            if (state.view !== 'compare') return;
+            state.tabs.forEach(tab => {
+                if (tab.status === 'idle' && runningLookups < COMPARE_CONCURRENCY) fetchTab(tab.name);
+            });
+        }
+
+        // Looks the tab up unless it already has a result (`force` looks it up again) or is loading.
+        async function fetchTab(name, force) {
+            const tab = findTab(name);
+            if (!tab || tab.status === 'loading' || (tab.status === 'done' && !force)) return;
+            tab.status = 'loading';
+            runningLookups++;
+            try {
+                renderTabChange(tab);
+                let result;
+                try {
+                    result = await lookupDomain(tab.name);
+                } catch (e) {
+                    result = failedResult(tab.name, 'The lookup could not be completed — try again');
+                }
+                // Closed or cleared while the lookup ran: nobody wants this result.
+                if (state.tabs.includes(tab)) {
+                    try {
+                        storeResult(tab, displayableResult(result));
+                    } catch (e) {
+                        // A tab is never left loading: it ends as failed, and the error still surfaces.
+                        if (tab.status === 'loading') {
+                            tab.status = 'done';
+                            tab.result = failedResult(tab.name, UNDISPLAYABLE_MESSAGE);
+                            renderTabChange(tab);
+                        }
+                        throw e;
+                    }
+                }
+            } finally {
+                // Even if storing or drawing the result fails, the lookup frees a place for the next compare column.
+                runningLookups--;
+                fetchCompareColumns();
+            }
+        }
+
+        // Stores a finished lookup. The screen changes only when it lands in the selected tab.
+        function storeResult(tab, result) {
+            let target = tab;
+            if (result.name !== tab.name) {
+                const existing = findTab(result.name);
+                if (existing) {
+                    // The registered domain is already open in its own tab: keep that one.
+                    state.tabs.splice(state.tabs.indexOf(tab), 1);
+                    target = existing;
+                    if (state.tabs.length < 2) state.view = 'single';
+                }
+                if (state.active === tab.name) {
+                    state.active = result.name;
+                    els.domain.value = readableName(result.name);
+                }
+                tab.name = result.name;
+                saveState();
+            }
+            // An existing tab that is loading will store its own result.
+            if (target === tab || target.status !== 'loading') {
+                target.status = 'done';
+                target.result = result;
+            }
+            renderTabChange(target);
+        }
+
+        // Redraws the row, and the result area too when it shows `tab`.
+        function renderTabChange(tab) {
+            renderTabs();
+            if (state.view === 'compare') renderCompare();
+            else if (state.active === tab.name) renderActive();
+        }
+
+        // ---- The tool itself -------------------------------------------------
+        function run() {
+            const parsed = parseInputList(els.domain.value);
+            if (!parsed.names.length) {
+                const ip = isIpAddress(els.domain.value);
+                showStatus(ip ? "IP addresses aren't supported — enter a domain such as example.com" : 'Enter a domain such as example.com', 'error');
+                return;
+            }
+            clearStatus();
+            const refused = openDomains(parsed.names);
+            const warning = refused ? MAX_TABS + ' domains open — close one to add another' : droppedMessage(parsed);
+            if (warning) showStatus(warning, 'warning');
+        }
+
+        // Precedence: URL, then localStorage, then an empty page. Only the selected tab is fetched,
+        // or every tab in compare view. A link that dropped entries says so.
+        function restoreTabs() {
+            const params = new URLSearchParams(location.search);
+            const fromUrl = readQuery(location.search);
+            let warning = fromUrl ? droppedMessage(parseInputList(params.get('domains'))) : null;
+            if (params.has('domains') && !fromUrl) {
+                warning = 'No valid domains in this link';
+                history.replaceState({}, '', location.pathname);
+            }
+            const restored = fromUrl || readStoredState();
+            if (restored) {
+                state.tabs = restored.domains.map(name => ({ name: name, status: 'idle', result: null }));
+                if (restored.view === 'compare') {
+                    state.active = restored.active;
+                    showCompare();
+                } else {
+                    selectTab(restored.active);
+                }
+            } else {
+                els.domain.focus();
+            }
+            if (warning) showStatus(warning, 'warning');
+            else if (fromUrl) showStatus('Loaded from URL', 'info');
+        }
+
+        // Moves focus between tabs with the Left and Right arrow keys, wrapping at the ends, and to the
+        // first and last tab with Home and End.
+        function moveTabFocus(event) {
+            const buttons = tabButtons();
+            const index = buttons.indexOf(document.activeElement);
+            if (index < 0) return;
+            const targets = {
+                ArrowLeft: (index - 1 + buttons.length) % buttons.length,
+                ArrowRight: (index + 1) % buttons.length,
+                Home: 0,
+                End: buttons.length - 1
+            };
+            if (!Object.prototype.hasOwnProperty.call(targets, event.key)) return;
+            event.preventDefault();
+            buttons[targets[event.key]].focus();
+        }
+
+        // ---- Init ------------------------------------------------------------
+        function init() {
+            els.lookup.addEventListener('click', run);
+            document.getElementById('share').addEventListener('click', shareURL);
+            document.getElementById('clear').addEventListener('click', clearAll);
+            els.compare.addEventListener('click', toggleCompare);
+            els.tabs.addEventListener('keydown', moveTabFocus);
+            window.addEventListener('resize', () => {
+                const card = els.result.querySelector('.whois-compare');
+                if (card) updateScrollFades(card);
+            });
+            els.domain.addEventListener('keydown', event => {
+                if (event.key === 'Enter') run();
+            });
+            restoreTabs();
+        }
+
+        init();
+    </script>
+</body>
+</html>
