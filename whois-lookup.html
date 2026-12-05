@@ -1016,7 +1016,7 @@
         function requestFailureMessage(error, host) {
             if (navigator.onLine === false) return 'You appear to be offline — check your connection and try again';
             if (error && (error.name === 'AbortError' || error.name === 'TimeoutError')) return host + ' took too long to answer — try again';
-            return 'Could not reach ' + host + ' — it may be down or may not allow lookups from a browser';
+            return 'Could not reach ' + host + ' — it may be down, limiting requests, or may not allow lookups from a browser';
         }
 
         function noServerMessage(name) {
