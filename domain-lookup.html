@@ -3,22 +3,22 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WHOIS Lookup - tools.julianwyngaard.dev</title>
+    <title>Domain Lookup (RDAP, formerly WHOIS) - tools.julianwyngaard.dev</title>
     <link rel="stylesheet" href="tools.css">
     <style>
-        /* Tool-specific styles, scoped under .whois-… classes. */
-        .whois-message {
+        /* Tool-specific styles, scoped under .domain-… classes. */
+        .domain-message {
             margin: 0 0 1rem;
         }
 
-        .whois-note {
+        .domain-note {
             margin: 0 0 1rem;
             color: var(--muted);
             font-size: 0.9rem;
         }
 
         /* A failed lookup: marked by the "Error" label as well as the error colours. */
-        .whois-error {
+        .domain-error {
             display: flex;
             flex-wrap: wrap;
             align-items: center;
@@ -30,12 +30,12 @@
             border-radius: var(--radius);
         }
 
-        .whois-error .whois-message {
+        .domain-error .domain-message {
             margin: 0;
             overflow-wrap: anywhere;
         }
 
-        .whois-error-label {
+        .domain-error-label {
             margin: 0 0 0.25rem;
             font-size: 0.72rem;
             font-weight: 700;
@@ -44,68 +44,68 @@
             color: var(--err-ink);
         }
 
-        .whois-ascii-name {
+        .domain-ascii-name {
             margin-left: 0.5rem;
             font-size: 0.85rem;
             font-weight: 400;
             color: var(--muted);
         }
 
-        .whois-raw {
+        .domain-raw {
             margin-bottom: 1rem;
             border: 1px solid var(--line);
             border-radius: var(--radius);
         }
 
-        .whois-raw summary {
+        .domain-raw summary {
             padding: 0.5rem 0.75rem;
             font-size: 0.9rem;
             font-weight: 600;
             cursor: pointer;
         }
 
-        .whois-raw-body {
+        .domain-raw-body {
             padding: 0 0.75rem 0.75rem;
         }
 
-        .whois-raw-actions {
+        .domain-raw-actions {
             display: flex;
             justify-content: flex-end;
             margin-bottom: 0.5rem;
         }
 
-        .whois-raw pre {
+        .domain-raw pre {
             margin: 0;
             max-height: 30rem;
             white-space: pre-wrap;
             word-break: break-word;
         }
-        .whois-summary-name,
-        .whois-compare-title {
+        .domain-summary-name,
+        .domain-compare-title {
             margin: 0;
             font-size: 1rem;
             font-weight: 600;
             word-break: break-all;
         }
 
-        .whois-summary .card-body {
+        .domain-summary .card-body {
             padding: 1rem;
         }
 
-        .whois-headline {
+        .domain-headline {
             margin: 0 0 1rem;
         }
 
-        .whois-headline .badge {
+        .domain-headline .badge {
             margin-left: 0.5rem;
             vertical-align: 0.1rem;
         }
 
-        .whois-facts {
+        .domain-facts {
             margin: 0;
         }
 
-        .whois-fact {
+        .domain-fact {
             display: grid;
             grid-template-columns: 8rem minmax(0, 1fr);
             column-gap: 1rem;
@@ -114,8 +114,8 @@
         }
 
         /* Micro labels, as tools.css styles label and th. */
-        .whois-fact dt,
-        .whois-subheading {
+        .domain-fact dt,
+        .domain-subheading {
             font-size: 0.72rem;
             font-weight: 700;
             letter-spacing: 0.04em;
@@ -123,48 +123,48 @@
             color: var(--muted);
         }
 
-        .whois-fact dd {
+        .domain-fact dd {
             margin: 0;
             font-size: 0.95rem;
             overflow-wrap: anywhere;
         }
 
-        .whois-contact dt {
+        .domain-contact dt {
             font-size: 0.9rem;
             font-weight: 400;
             letter-spacing: 0;
             text-transform: none;
         }
 
-        .whois-relative {
+        .domain-relative {
             margin-left: 0.5rem;
             color: var(--muted);
         }
 
-        .whois-redacted {
+        .domain-redacted {
             color: var(--muted);
         }
 
-        .whois-fact-list {
+        .domain-fact-list {
             display: flex;
             align-items: flex-start;
             gap: 0.5rem;
         }
 
-        .whois-ns-list {
+        .domain-ns-list {
             flex: 1;
             margin: 0;
             padding: 0;
             list-style: none;
         }
 
-        .whois-subheading {
+        .domain-subheading {
             margin: 1rem 0 0.25rem;
             padding-top: 1rem;
             border-top: 1px solid var(--line);
         }
 
-        .whois-summary-footer {
+        .domain-summary-footer {
             display: flex;
             flex-wrap: wrap;
             align-items: flex-end;
@@ -177,41 +177,41 @@
             border-top: 1px solid var(--line);
         }
 
-        .whois-summary-footer p {
+        .domain-summary-footer p {
             margin: 0;
             overflow-wrap: anywhere;
         }
 
-        .whois-tabs {
+        .domain-tabs {
             display: flex;
             flex-wrap: wrap;
             gap: 0.5rem;
             margin-bottom: 1rem;
         }
 
-        .whois-tabs[hidden] {
+        .domain-tabs[hidden] {
             display: none;
         }
 
         /* Each tab is one pill split in two: the name selects, the × closes. */
-        .whois-tab {
+        .domain-tab {
             display: inline-flex;
         }
 
-        .whois-tab .chip {
+        .domain-tab .chip {
             padding: 0.3rem 0.35rem 0.3rem 0.75rem;
             border-radius: var(--radius-pill) 0 0 var(--radius-pill);
         }
 
         /* The marker keeps its width when empty, so pills do not shift as lookups start and finish. */
-        .whois-tab-marker {
+        .domain-tab-marker {
             display: inline-block;
             width: 1ch;
             margin-left: 0.2rem;
             text-align: left;
         }
 
-        .whois-tab-close {
+        .domain-tab-close {
             margin-left: -1px;
             padding: 0 0.65rem 0 0.55rem;
             font-size: 1rem;
@@ -221,96 +221,100 @@
             border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
         }
 
-        .whois-tab button:focus-visible {
+        .domain-tab button:focus-visible {
             position: relative;
             z-index: 1;
         }
 
-        .whois-tab-idle .chip,
-        .whois-tab-idle .whois-tab-close {
+        .domain-tab-idle .chip,
+        .domain-tab-idle .domain-tab-close {
             color: var(--muted);
             background: var(--surface);
             border-style: dashed;
         }
 
-        .whois-tab-idle .chip:hover {
+        .domain-tab-idle .chip:hover {
             background: var(--surface-hover);
         }
 
-        .whois-tab-failed .chip {
+        .domain-tab-failed .chip {
             color: var(--err-ink);
         }
 
-        .whois-tab-selected .chip,
-        .whois-tab-selected .whois-tab-close {
+        .domain-tab-selected .chip,
+        .domain-tab-selected .domain-tab-close {
             color: #fff;
             background: var(--primary);
             border-color: var(--primary);
         }
 
-        .whois-tab-selected .whois-tab-close {
+        .domain-tab-selected .domain-tab-close {
             border-left-color: color-mix(in srgb, var(--surface) 45%, var(--primary));
         }
 
-        .whois-tab-close:hover {
+        .domain-tab-close:hover {
             color: var(--err-ink);
             background: var(--err-bg);
         }
 
         /* The selected pill darkens on hover, as the selected segmented button does. */
-        .whois-tab-selected .chip:hover,
-        .whois-tab-selected .whois-tab-close:hover {
+        .domain-tab-selected .chip:hover,
+        .domain-tab-selected .domain-tab-close:hover {
             color: #fff;
             background: var(--primary-dark);
             border-color: var(--primary-dark);
         }
 
-        .whois-compare-button {
+        .domain-compare-button {
             margin-left: auto;
             padding: 0.3rem 0.9rem;
             font-size: 0.8rem;
             border-radius: var(--radius-pill);
         }
 
-        .whois-compare-button[aria-pressed="true"] {
+        .domain-compare-button[aria-pressed="true"] {
             color: #fff;
             background: var(--primary);
             border-color: var(--primary);
         }
 
-        .whois-compare-button[aria-pressed="true"]:hover {
+        .domain-compare-button[aria-pressed="true"]:hover {
             background: var(--primary-dark);
             border-color: var(--primary-dark);
         }
 
-        .whois-compare {
-            --whois-label-width: 8rem;
-            --whois-column-width: 10rem;
+        .domain-compare {
+            --domain-label-width: 8rem;
+            --domain-column-width: 10rem;
         }
 
         /* Every domain column is at least the minimum width and grows to fit its longest value;
            past the page width the table scrolls sideways. */
-        .whois-compare-table {
-            min-width: calc(var(--whois-label-width) + var(--whois-columns) * var(--whois-column-width));
+        /* Separate borders, so each sticky label cell paints its own rule: collapsed borders belong to
+           the table, and text scrolling under the labels would show through them. */
+        .domain-compare-table {
+            min-width: calc(var(--domain-label-width) + var(--domain-columns) * var(--domain-column-width));
+            border-collapse: separate;
+            border-spacing: 0;
         }
 
         /* Both width and min-width, as the table may otherwise narrow the label column under the left fade. */
-        .whois-compare-corner {
-            width: var(--whois-label-width);
-            min-width: var(--whois-label-width);
+        .domain-compare-corner {
+            width: var(--domain-label-width);
+            min-width: var(--domain-label-width);
         }
 
-        .whois-compare-table th[scope="col"] {
-            min-width: var(--whois-column-width);
+        .domain-compare-table th[scope="col"] {
+            min-width: var(--domain-column-width);
         }
 
         /* Fades along the edges show that more columns are hidden; the left one starts past the sticky labels. */
-        .whois-compare-frame {
+        .domain-compare-frame {
             position: relative;
         }
 
-        .whois-compare-frame::before,
-        .whois-compare-frame::after {
+        .domain-compare-frame::before,
+        .domain-compare-frame::after {
             content: '';
             position: absolute;
             top: 0;
@@ -321,25 +325,25 @@
             opacity: 0;
         }
 
-        .whois-compare-frame::before {
+        .domain-compare-frame::before {
             /* The label column can grow past its set width to fit its labels, so the page measures where it ends. */
-            left: var(--whois-fade-start, var(--whois-label-width));
+            left: var(--domain-fade-start, var(--domain-label-width));
             background: linear-gradient(to right, var(--surface), transparent);
         }
 
-        .whois-compare-frame::after {
+        .domain-compare-frame::after {
             right: 0;
             background: linear-gradient(to left, var(--surface), transparent);
         }
 
-        .whois-compare-frame.whois-fade-left::before,
-        .whois-compare-frame.whois-fade-right::after {
+        .domain-compare-frame.domain-fade-left::before,
+        .domain-compare-frame.domain-fade-right::after {
             opacity: 1;
         }
 
         /* The row labels stay in view while the domain columns scroll under them. */
-        .whois-compare-corner,
-        .whois-compare-table th[scope="row"] {
+        .domain-compare-corner,
+        .domain-compare-table th[scope="row"] {
             position: sticky;
             left: 0;
             z-index: 1;
@@ -348,43 +352,43 @@
         }
 
         /* tools.css drops the last row's rule; the heading row keeps it to separate it from the facts. */
-        .whois-compare-table thead td {
+        .domain-compare-table thead td {
             border-bottom: 1px solid var(--line);
         }
 
-        .whois-compare-table tbody tr:last-child th {
+        .domain-compare-table tbody tr:last-child th {
             border-bottom: none;
         }
 
         /* Labels are smaller than values, so rows line up on the first line of text rather than the top. */
-        .whois-compare-table tbody th,
-        .whois-compare-table td {
+        .domain-compare-table tbody th,
+        .domain-compare-table td {
             vertical-align: baseline;
         }
 
         /* Values never wrap inside themselves: one per line, and the column grows instead. */
-        .whois-compare-table td {
+        .domain-compare-table td {
             white-space: pre;
         }
 
         /* Names may wrap between words, never inside one. */
-        .whois-compare-table td.whois-compare-wraps {
+        .domain-compare-table td.domain-compare-wraps {
             white-space: pre-line;
         }
 
-        .whois-compare-table td.whois-compare-empty {
+        .domain-compare-table td.domain-compare-empty {
             color: var(--muted);
         }
 
-        .whois-compare-table td .badge {
+        .domain-compare-table td .badge {
             margin-left: 0.35rem;
             white-space: nowrap;
         }
 
         /* The message spans down to the card's edge, which needs no rule of its own,
            and wraps within the minimum column width. */
-        .whois-compare-table td.whois-compare-message {
-            width: var(--whois-column-width);
+        .domain-compare-table td.domain-compare-message {
+            width: var(--domain-column-width);
             vertical-align: top;
             white-space: normal;
             overflow-wrap: anywhere;
@@ -392,15 +396,15 @@
             border-bottom: none;
         }
 
-        .whois-compare-message button {
+        .domain-compare-message button {
             margin-top: 0.5rem;
         }
 
-        .whois-compare-table th .badge {
+        .domain-compare-table th .badge {
             margin-left: 0.35rem;
         }
 
-        .whois-compare-domain {
+        .domain-compare-domain {
             padding: 0;
             font-size: 0.9rem;
             font-weight: 600;
@@ -411,24 +415,24 @@
             overflow-wrap: anywhere;
         }
 
-        .whois-compare-domain:hover {
+        .domain-compare-domain:hover {
             background: none;
             text-decoration: underline;
         }
 
         @media (max-width: 640px) {
-            .whois-tab .chip,
-            .whois-tab-close,
-            .whois-compare-button {
+            .domain-tab .chip,
+            .domain-tab-close,
+            .domain-compare-button {
                 min-height: 2.25rem;
             }
 
-            .whois-compare {
-                --whois-label-width: 7rem;
-                --whois-column-width: 9.5rem;
+            .domain-compare {
+                --domain-label-width: 7rem;
+                --domain-column-width: 9.5rem;
             }
 
-            .whois-fact {
+            .domain-fact {
                 grid-template-columns: minmax(0, 1fr);
                 row-gap: 0.1rem;
                 padding: 0.4rem 0;
@@ -438,8 +442,8 @@
 </head>
 <body>
     <a href="index.html" class="back-link">&larr; All Tools</a>
-    <h1>WHOIS Lookup</h1>
-    <p class="lede">Enter a domain to see who registered it, when, and how it is set up. Enter several to compare them.</p>
+    <h1>Domain Lookup (RDAP, formerly WHOIS)</h1>
+    <p class="lede">Enter one or more domains to see who registered them, when, and how they are set up.</p>
 
     <div class="field">
         <label for="domain">Domain</label>
@@ -453,8 +457,8 @@
     </div>
 
     <main>
-        <div id="tabs" class="whois-tabs" role="group" aria-label="Open domains" hidden>
-            <button id="compare" class="whois-compare-button" aria-pressed="false" hidden>Compare</button>
+        <div id="tabs" class="domain-tabs" role="group" aria-label="Open domains" hidden>
+            <button id="compare" class="domain-compare-button" aria-pressed="false" hidden>Compare</button>
         </div>
         <div id="result"></div>
     </main>
@@ -467,13 +471,15 @@
     </footer>
 
     <script>
-        // ABOUTME: WHOIS Lookup — shows the registration record for a domain using RDAP, the successor to WHOIS.
-        // ABOUTME: Finds the registry's RDAP server in IANA's list, asks the registry, then follows its link to the registrar.
+        // ABOUTME: Domain Lookup — shows the registration record for a domain using RDAP, the successor to WHOIS.
+        // ABOUTME: Finds the registered domain with the Public Suffix List and its RDAP server in IANA's list, asks the registry, then the registrar.
 
-        const STORAGE_KEY = 'whois-lookup-state';
-        const SERVERS_KEY = 'whois-lookup-servers';
+        const STORAGE_KEY = 'domain-lookup-state';
+        const SERVERS_KEY = 'domain-lookup-servers';
         const SERVERS_URL = 'https://data.iana.org/rdap/dns.json';
-        const SERVERS_MAX_AGE_MS = 86400000;
+        const SUFFIXES_KEY = 'domain-lookup-suffixes';
+        const SUFFIXES_URL = 'https://publicsuffix.org/list/public_suffix_list.dat';
+        const LIST_MAX_AGE_MS = 86400000;
         const MAX_TABS = 10;
         const MAX_URL_LENGTH = 1500;
         const REQUEST_TIMEOUT_MS = 10000;
@@ -742,8 +748,9 @@
             }
         }
 
-        // Fetches JSON and gives up after REQUEST_TIMEOUT_MS. Rejects on network failure or timeout.
-        async function fetchJson(url, accept) {
+        // Fetches `url`, reads an OK response's body with `read` (null when it cannot), and gives up after
+        // REQUEST_TIMEOUT_MS. Rejects on network failure or timeout.
+        async function fetchBody(url, accept, read) {
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
             try {
@@ -754,7 +761,7 @@
                 let body = null;
                 if (response.ok) {
                     try {
-                        body = await response.json();
+                        body = await read(response);
                     } catch (e) {
                         // A timeout while the body arrives is a timeout, not an unreadable record.
                         if (controller.signal.aborted) throw e;
@@ -767,20 +774,68 @@
             }
         }
 
+        function fetchJson(url, accept) {
+            return fetchBody(url, accept, response => response.json());
+        }
+
+        function fetchText(url) {
+            return fetchBody(url, null, response => response.text());
+        }
+
         function fetchRdap(url) {
             return fetchJson(url, 'application/rdap+json');
         }
 
-        // ---- Server list -----------------------------------------------------
-        function readStoredServers() {
+        // ---- Downloaded lists ------------------------------------------------
+        // IANA's server list and the Public Suffix List are each downloaded at most once every
+        // LIST_MAX_AGE_MS and kept in localStorage as { fetchedAt, [field]: list }.
+
+        // The stored copy under `key` as { fetchedAt, list }, when it was stored at a believable time and
+        // `readable(list)` accepts it, or null.
+        function readStoredList(key, field, readable) {
             try {
-                const stored = JSON.parse(localStorage.getItem(SERVERS_KEY));
-                if (stored && typeof stored.fetchedAt === 'number' &&
-                    stored.servers && typeof stored.servers === 'object' && !Array.isArray(stored.servers)) {
-                    return stored;
+                const stored = JSON.parse(localStorage.getItem(key));
+                if (stored && Number.isFinite(stored.fetchedAt) && stored.fetchedAt <= Date.now() && readable(stored[field])) {
+                    return { fetchedAt: stored.fetchedAt, list: stored[field] };
                 }
             } catch (e) { /* junk in storage counts as no copy */ }
             return null;
+        }
+
+        function storeList(key, field, list) {
+            try {
+                localStorage.setItem(key, JSON.stringify({ fetchedAt: Date.now(), [field]: list }));
+            } catch (e) { /* private browsing, quota — the list still works for this page */ }
+        }
+
+        // The downloads in flight by storage key, shared by lookups that start together.
+        const listRequests = {};
+
+        function loadList(key, field, download, readable) {
+            if (!listRequests[key]) {
+                listRequests[key] = refreshList(key, field, download, readable).finally(() => { delete listRequests[key]; });
+            }
+            return listRequests[key];
+        }
+
+        // The stored list while it is fresh, otherwise a new download; a stale copy when the download
+        // fails. Rejects only when there is neither.
+        async function refreshList(key, field, download, readable) {
+            const stored = readStoredList(key, field, readable);
+            if (stored && Date.now() - stored.fetchedAt < LIST_MAX_AGE_MS) return stored.list;
+            try {
+                const list = await download();
+                storeList(key, field, list);
+                return list;
+            } catch (e) {
+                if (stored) return stored.list;
+                throw e;
+            }
+        }
+
+        // ---- Server list -----------------------------------------------------
+        function isServerMap(value) {
+            return !!value && typeof value === 'object' && !Array.isArray(value);
         }
 
         // Turns IANA's { services: [[tlds, urls], …] } into { tld: urls }.
@@ -797,32 +852,36 @@
             return servers;
         }
 
-        // The server list request in flight, shared by lookups that start together.
-        let serversRequest = null;
+        async function downloadServers() {
+            const response = await fetchJson(SERVERS_URL);
+            const servers = serversFromIana(response.body);
+            if (!Object.keys(servers).length) throw new Error('Server list unreadable (' + response.status + ')');
+            return servers;
+        }
 
+        // IANA's { tld: urls } list. Rejects when it cannot be downloaded and no copy is stored.
         function loadServers() {
-            if (!serversRequest) serversRequest = fetchServers().finally(() => { serversRequest = null; });
-            return serversRequest;
+            return loadList(SERVERS_KEY, 'servers', downloadServers, isServerMap);
         }
 
-        async function fetchServers() {
-            const stored = readStoredServers();
-            if (stored && Date.now() - stored.fetchedAt < SERVERS_MAX_AGE_MS) return stored.servers;
-            try {
-                const response = await fetchJson(SERVERS_URL);
-                const servers = serversFromIana(response.body);
-                if (!Object.keys(servers).length) throw new Error('Server list unreadable (' + response.status + ')');
-                try {
-                    localStorage.setItem(SERVERS_KEY, JSON.stringify({ fetchedAt: Date.now(), servers: servers }));
-                } catch (e) { /* private browsing, quota — the list still works for this page */ }
-                return servers;
-            } catch (e) {
-                if (stored) return stored.servers;
-                throw e;
-            }
-        }
+        // RDAP servers that registries run but IANA's list does not include yet, so those endings can still
+        // be looked up. Used only when IANA's list has no https: server for the ending. Each was checked to
+        // answer lookups from a browser on 2026-12-05.
+        const SERVERS_NOT_IN_IANA_LIST = {
+            io: ['https://rdap.identitydigital.services/rdap/'],
+            us: ['https://rdap.nic.us/'],
+            ch: ['https://rdap.nic.ch/'],
+            me: ['https://rdap.identitydigital.services/rdap/'],
+            co: ['https://rdap.registry.co/co/']
+        };
 
+        // The registry server for `name` as { tld, url }: from IANA's list, else SERVERS_NOT_IN_IANA_LIST, else null.
         function findServer(servers, name) {
+            return serverIn(servers, name) || serverIn(SERVERS_NOT_IN_IANA_LIST, name);
+        }
+
+        // The https: server `servers` lists for the longest ending of `name` it has an entry for, or null.
+        function serverIn(servers, name) {
             const labels = name.split('.');
             for (let i = 0; i < labels.length; i++) {
                 const tld = labels.slice(i).join('.');
@@ -835,7 +894,118 @@
             return null;
         }
 
-        // ---- Lookup ----------------------------------------------------------
+        // ---- Public Suffix List ----------------------------------------------
+        // The list names the endings that domains are registered under (com, co.uk, nsw.edu.au), so a
+        // registered domain is its ending plus one label. Only the ICANN section is used: the private
+        // section names services such as github.io, whose subdomains are not registrations.
+
+        // The real list is about 350 KB; text far larger than that is not the list.
+        const MAX_SUFFIX_LIST_LENGTH = 5000000;
+
+        // One label in its ASCII (xn--) form, or null when it cannot be a hostname label.
+        function asciiLabel(label) {
+            if (!/^(?:[a-z0-9-]|[^\x00-\x7f])+$/.test(label)) return null;
+            const ascii = /^[\x00-\x7f]+$/.test(label) ? label : hostnameOf(label);
+            return ascii && LABEL_PATTERN.test(ascii) ? ascii : null;
+        }
+
+        // A lowercase rule in ASCII form with its "*." or "!" prefix kept, or null when it cannot be converted
+        // or is an exception of one label.
+        function asciiRule(rule) {
+            const prefix = rule.startsWith('*.') ? '*.' : rule.startsWith('!') ? '!' : '';
+            const labels = rule.slice(prefix.length).split('.').map(asciiLabel);
+            // An exception names a registrable domain under a public suffix, so it has at least two labels.
+            if (prefix === '!' && labels.length < 2) return null;
+            return labels.every(Boolean) ? prefix + labels.join('.') : null;
+        }
+
+        // The rules of the list's ICANN section, lowercase and in ASCII form. Comments, blank lines and anything
+        // after a rule's first whitespace are left out; text without both section markers gives no rules.
+        function parseSuffixRules(text) {
+            if (typeof text !== 'string' || text.length > MAX_SUFFIX_LIST_LENGTH) return [];
+            const begin = text.indexOf('// ===BEGIN ICANN DOMAINS===');
+            const end = begin < 0 ? -1 : text.indexOf('// ===END ICANN DOMAINS===', begin);
+            if (end < 0) return [];
+            const rules = [];
+            text.slice(begin, end).split('\n').forEach(line => {
+                const rule = line.trim().split(/\s/)[0].toLowerCase();
+                if (!rule || rule.startsWith('//')) return;
+                const ascii = asciiRule(rule);
+                if (ascii) rules.push(ascii);
+            });
+            return rules;
+        }
+
+        // The registered domain for an ASCII hostname: its public suffix plus one more label, or null when the
+        // name is itself a public suffix. The suffix is the ending named by the matching rule with the most
+        // labels ("*" stands for any one label), or the last label when no rule matches; a matching exception
+        // rule ("!city.kobe.jp") wins over every other, and its suffix is the rule without its first label.
+        function registrableName(name, rules) {
+            const ruleSet = rules instanceof Set ? rules : new Set(rules);
+            const labels = name.toLowerCase().replace(/\.$/, '').split('.');
+            let suffixLength = 1;
+            for (let length = 1; length <= labels.length; length++) {
+                const ending = labels.slice(-length).join('.');
+                if (ruleSet.has('!' + ending)) {
+                    suffixLength = length - 1;
+                    break;
+                }
+                const wildcard = length > 1 ? '*.' + labels.slice(1 - length).join('.') : '*';
+                if (ruleSet.has(ending) || ruleSet.has(wildcard)) suffixLength = length;
+            }
+            return suffixLength < labels.length ? labels.slice(-suffixLength - 1).join('.') : null;
+        }
+
+        // The real list has about 7,000 ICANN rules; far fewer means a copy is not the list.
+        const MIN_SUFFIX_RULES = 1000;
+
+        function isRuleList(value) {
+            return Array.isArray(value) && value.length >= MIN_SUFFIX_RULES && value.every(rule => typeof rule === 'string');
+        }
+
+        async function downloadSuffixRules() {
+            const response = await fetchText(SUFFIXES_URL);
+            const rules = parseSuffixRules(response.body);
+            if (!isRuleList(rules)) throw new Error('Suffix list unreadable (' + response.status + ')');
+            return rules;
+        }
+
+        // The download of the list in flight, shared by lookups that start together.
+        let suffixRequest = null;
+        // Set when a download fails, so the page stops asking publicsuffix.org and later lookups answer at
+        // once. Cleared when the browser comes back online, since being offline is the usual cause.
+        let suffixDownloadFailed = false;
+        window.addEventListener('online', () => { suffixDownloadFailed = false; });
+
+        function downloadAndStoreSuffixRules() {
+            if (!suffixRequest) {
+                suffixRequest = downloadSuffixRules()
+                    .then(rules => {
+                        storeList(SUFFIXES_KEY, 'rules', rules);
+                        return rules;
+                    }, e => {
+                        suffixDownloadFailed = true;
+                        throw e;
+                    })
+                    .finally(() => { suffixRequest = null; });
+            }
+            return suffixRequest;
+        }
+
+        // The ICANN rules as a Set, or null when the list cannot be downloaded and no copy is stored. Never rejects.
+        // A stored copy is used straight away; a stale one is refreshed in the background for later lookups.
+        function loadSuffixRules() {
+            const stored = readStoredList(SUFFIXES_KEY, 'rules', isRuleList);
+            const fresh = stored && Date.now() - stored.fetchedAt < LIST_MAX_AGE_MS;
+            if (!fresh && !suffixDownloadFailed) {
+                const download = downloadAndStoreSuffixRules();
+                if (!stored) return download.then(rules => new Set(rules), () => null);
+                download.catch(() => { /* the stale copy stays in use */ });
+            }
+            return Promise.resolve(stored ? new Set(stored.list) : null);
+        }
+
+        // ---- Registry answers and messages -----------------------------------
         function failureMessage(status, name, host) {
             if (status === 400) return 'The registry rejected ' + readableName(name) + ' as not a valid domain';
             if (status === 429) return 'The registry is rate limiting requests — try again shortly';
@@ -846,7 +1016,7 @@
         function requestFailureMessage(error, host) {
             if (navigator.onLine === false) return 'You appear to be offline — check your connection and try again';
             if (error && (error.name === 'AbortError' || error.name === 'TimeoutError')) return host + ' took too long to answer — try again';
-            return 'Could not reach ' + host + ' — it may be down or may not allow lookups from a browser';
+            return 'Could not reach ' + host + ' — it may be down, limiting requests, or may not allow lookups from a browser';
         }
 
         function noServerMessage(name) {
@@ -858,6 +1028,29 @@
         function noRegistrationMessage(name) {
             return 'No registration found for ' + readableName(name);
         }
+
+        function publicSuffixMessage(name) {
+            return readableName(name) + ' is an ending that domains are registered under, not a domain itself';
+        }
+
+        // The registry's answer for `name`: { record } for a readable record, { missing: true } when it holds
+        // no such domain, { status } for any other answer, or { message } when no usable answer came.
+        async function askRegistry(server, registryHost, name) {
+            let response;
+            try {
+                response = await fetchRdap(server.url + 'domain/' + name);
+            } catch (e) {
+                return { message: requestFailureMessage(e, registryHost) };
+            }
+            if (response.status === 404) return { missing: true };
+            if (response.status !== 200) return { status: response.status };
+            if (!response.body || typeof response.body !== 'object') return { message: 'The registry sent a record that could not be read' };
+            return { record: response.body };
+        }
+
+        // ---- Lookup without the suffix list ----------------------------------
+        // When the Public Suffix List cannot be loaded, the registered domain is guessed: shorter and shorter
+        // names are asked for, and a record that answers is checked for signs of a shared suffix.
 
         function hasRegistrationEvent(record) {
             return Array.isArray(record.events) &&
@@ -887,6 +1080,33 @@
             return name === asked || hasRegistrationEvent(record) || !CATEGORY_LABELS.has(name.split('.')[0]);
         }
 
+        // Some registries answer a subdomain with the record of its registered domain, so `name` becomes
+        // the record's ldhName, but only when that is the asked name itself or one of its parents.
+        function registeredName(asked, name, record) {
+            const ldhName = typeof record.ldhName === 'string' ? record.ldhName.toLowerCase().replace(/\.$/, '') : '';
+            if (!ldhName || cleanInput(ldhName) !== ldhName) return name;
+            return asked === ldhName || asked.endsWith('.' + ldhName) ? ldhName : name;
+        }
+
+        // Asks for each of namesToTry in turn until one answers with a record, and keeps that record only when
+        // registrationFound accepts it. The answer is askRegistry's, with the name it is for.
+        async function guessRegistration(server, registryHost, asked) {
+            const names = namesToTry(asked, server.tld);
+            let answer = null;
+            for (const candidate of names) {
+                answer = await askRegistry(server, registryHost, candidate);
+                if (answer.record) {
+                    const name = registeredName(asked, candidate, answer.record);
+                    return registrationFound(asked, name, answer.record) ? { name: name, record: answer.record } : { name: asked, missing: true };
+                }
+                if (answer.message || (!answer.missing && answer.status !== 400)) return Object.assign({ name: candidate }, answer);
+            }
+            // Only the name exactly as typed can be rejected as invalid; a parent that is rejected was never registered.
+            if (answer.status === 400 && names.length === 1 && names[0] === asked) return { name: asked, status: 400 };
+            return { name: asked, missing: true };
+        }
+
+        // ---- Lookup ----------------------------------------------------------
         // The registrar's own RDAP record, as linked from the registry record.
         function findRegistrarLink(record) {
             const links = Array.isArray(record.links) ? record.links : [];
@@ -896,38 +1116,37 @@
             return link ? link.href : null;
         }
 
-        // Some registries answer a subdomain with the record of its registered domain, so `name` becomes
-        // the record's ldhName, but only when that is the asked name itself or one of its parents.
-        function registeredName(asked, name, record) {
-            const ldhName = typeof record.ldhName === 'string' ? record.ldhName.toLowerCase().replace(/\.$/, '') : '';
-            if (!ldhName || cleanInput(ldhName) !== ldhName) return name;
-            return asked === ldhName || asked.endsWith('.' + ldhName) ? ldhName : name;
-        }
-
         // An 'error' LookupResult for `asked`; lookupDomain fills it in as it learns more.
-        // `retryable` is false when asking again cannot help.
+        // `retryable` is false when asking again cannot help; `publicSuffix` marks a name that is an ending, not a domain.
         function failedResult(asked, message) {
             return {
-                asked: asked, name: asked, state: 'error', message: message, retryable: true, note: null,
+                asked: asked, name: asked, state: 'error', message: message, retryable: true, note: null, publicSuffix: false,
                 registry: null, registryHost: null,
                 registrar: null, registrarHost: null, registrarNote: null
             };
         }
 
-        // Asks the registry for `asked`, dropping leading labels until a registered domain answers.
+        // Asks the registry for the registered domain of `asked`, as named by the Public Suffix List, then
+        // follows the record's link to the registrar. Without the list, the registered domain is guessed.
         async function lookupDomain(asked) {
             const result = failedResult(asked, null);
-            const noRegistration = () => {
-                result.state = 'none';
-                result.message = noRegistrationMessage(asked);
-                return result;
-            };
+            const rulesRequest = loadSuffixRules();
 
             let servers;
             try {
                 servers = await loadServers();
             } catch (e) {
                 result.message = requestFailureMessage(e, new URL(SERVERS_URL).host);
+                return result;
+            }
+
+            const rules = await rulesRequest;
+            const registrable = rules && registrableName(asked, rules);
+            if (rules && !registrable) {
+                result.state = 'none';
+                result.message = publicSuffixMessage(asked);
+                result.publicSuffix = true;
+                result.retryable = false;
                 return result;
             }
 
@@ -939,51 +1158,34 @@
             }
             const registryHost = new URL(server.url).host;
 
-            const names = namesToTry(asked, server.tld);
-            let name = null;
-            let record = null;
-            let lastStatus = null;
-            for (const candidate of names) {
-                let response;
-                try {
-                    response = await fetchRdap(server.url + 'domain/' + candidate);
-                } catch (e) {
-                    result.message = requestFailureMessage(e, registryHost);
-                    return result;
-                }
-                if (response.status === 200) {
-                    if (!response.body || typeof response.body !== 'object') {
-                        result.message = 'The registry sent a record that could not be read';
-                        return result;
-                    }
-                    name = candidate;
-                    record = response.body;
-                    break;
-                }
-                if (response.status !== 404 && response.status !== 400) {
-                    result.message = failureMessage(response.status, candidate, registryHost);
-                    return result;
-                }
-                lastStatus = response.status;
+            const answer = rules
+                ? Object.assign({ name: registrable }, await askRegistry(server, registryHost, registrable))
+                : await guessRegistration(server, registryHost, asked);
+            // The result is for the registered domain whenever it is known: always with the suffix list, and
+            // only once a record answers without it (a name the guess failed on is not known to be registered).
+            if (rules || answer.record) {
+                result.name = answer.name;
+                if (answer.name !== asked) result.note = 'Showing ' + readableName(answer.name) + ', the registered domain for ' + readableName(asked);
+            }
+            if (answer.message) {
+                result.message = answer.message;
+                return result;
+            }
+            if (answer.status) {
+                result.message = failureMessage(answer.status, answer.name, registryHost);
+                result.retryable = answer.status !== 400;
+                return result;
+            }
+            if (answer.missing) {
+                result.state = 'none';
+                result.message = noRegistrationMessage(answer.name);
+                return result;
             }
 
-            if (!record) {
-                // Only the name exactly as typed can be rejected as invalid; a parent that is rejected was never registered.
-                if (lastStatus === 400 && names.length === 1 && names[0] === asked) {
-                    result.message = failureMessage(400, asked, registryHost);
-                    return result;
-                }
-                return noRegistration();
-            }
-
-            name = registeredName(asked, name, record);
-            if (!registrationFound(asked, name, record)) return noRegistration();
-
+            const record = answer.record;
             result.state = 'ok';
-            result.name = name;
             result.registry = record;
             result.registryHost = registryHost;
-            if (name !== asked) result.note = 'Showing ' + readableName(name) + ', the registered domain for ' + readableName(asked);
 
             const registrarUrl = findRegistrarLink(record);
             if (registrarUrl) {
@@ -1277,7 +1479,10 @@
                 const entities = contactEntities(role,
                     result.registrar && findEntity(result.registrar, role),
                     result.registry && findEntity(result.registry, role));
-                if (entities.length) summary.contacts.push(contactFrom(entities, label));
+                if (!entities.length) return;
+                const contact = contactFrom(entities, label);
+                // The abuse desk usually belongs to the registrar, whose name is already the row above.
+                summary.contacts.push(role === 'abuse' && summary.registrar ? withoutRegistrarName(contact, summary.registrar.name) : contact);
             });
 
             if (result.registryHost) summary.sources.push({ host: result.registryHost, kind: 'registry' });
@@ -1314,17 +1519,30 @@
             return rows;
         }
 
+        // Whether two values are the same text, ignoring case and punctuation.
+        function sameText(a, b) {
+            const key = value => value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+            return key(a) === key(b);
+        }
+
         // A contact's values in one line; a value repeated in different case or punctuation shows once.
         function contactText(contact) {
             if (contact.redacted) return 'Redacted for privacy';
-            const key = value => value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
             return [contact.name, contact.org, contact.email, contact.phone, contact.address]
-                .filter((value, i, all) => value && all.findIndex(other => other && key(other) === key(value)) === i)
+                .filter((value, i, all) => value && all.findIndex(other => other && sameText(other, value)) === i)
                 .join(' · ');
         }
 
+        // Leaves out a name or organisation that only repeats the registrar, when the contact has anything else.
+        function withoutRegistrarName(contact, registrarName) {
+            const repeats = key => !!contact[key] && sameText(contact[key], registrarName);
+            const kept = ['name', 'org', 'email', 'phone', 'address'].filter(key => contact[key] && !repeats(key));
+            if (!kept.length) return contact;
+            return Object.assign({}, contact, { name: repeats('name') ? null : contact.name, org: repeats('org') ? null : contact.org });
+        }
+
         function sourcesText(summary) {
-            return 'Sources: ' + summary.sources.map(s => s.host + ' (' + s.kind + ')').join(' · ');
+            return 'RDAP sources: ' + summary.sources.map(s => s.host + ' (' + s.kind + ')').join(' · ');
         }
 
         // The readable name, followed by the ASCII form in brackets when the two differ.
@@ -1363,13 +1581,13 @@
         function rawSection(title, record) {
             const json = recordText(record);
             const details = document.createElement('details');
-            details.className = 'whois-raw';
+            details.className = 'domain-raw';
             details.appendChild(textElement('summary', '', title));
 
             const body = document.createElement('div');
-            body.className = 'whois-raw-body';
+            body.className = 'domain-raw-body';
             const actions = document.createElement('div');
-            actions.className = 'whois-raw-actions';
+            actions.className = 'domain-raw-actions';
             const copy = textElement('button', 'small', 'Copy');
             copy.setAttribute('aria-label', 'Copy ' + title.toLowerCase());
             copy.addEventListener('click', () => copyText(json));
@@ -1408,12 +1626,12 @@
 
         function summaryCard(summary, now) {
             const card = document.createElement('section');
-            card.className = 'card whois-summary';
+            card.className = 'card domain-summary';
 
             const header = document.createElement('div');
             header.className = 'card-header';
-            const heading = textElement('h2', 'whois-summary-name', readableName(summary.name));
-            if (heading.textContent !== summary.name) heading.appendChild(textElement('span', 'whois-ascii-name', summary.name));
+            const heading = textElement('h2', 'domain-summary-name', readableName(summary.name));
+            if (heading.textContent !== summary.name) heading.appendChild(textElement('span', 'domain-ascii-name', summary.name));
             header.appendChild(heading);
             header.appendChild(textElement('span', 'spacer', ''));
             const copySummary = textElement('button', 'small', 'Copy summary');
@@ -1423,23 +1641,23 @@
 
             const body = document.createElement('div');
             body.className = 'card-body';
-            const headline = textElement('p', 'whois-headline', summary.headline);
+            const headline = textElement('p', 'domain-headline', summary.headline);
             const badge = expiryBadge(summary);
             if (badge) headline.appendChild(badge);
             body.appendChild(headline);
 
             const facts = document.createElement('dl');
-            facts.className = 'whois-facts';
+            facts.className = 'domain-facts';
             summaryRows(summary).forEach(row => {
-                const { row: rowEl, value } = factRow(row.label, 'whois-fact');
+                const { row: rowEl, value } = factRow(row.label, 'domain-fact');
                 if (row.list) {
                     const list = document.createElement('ul');
-                    list.className = 'whois-ns-list';
+                    list.className = 'domain-ns-list';
                     row.values.forEach(v => list.appendChild(textElement('li', '', v.text)));
                     const copy = textElement('button', 'small', 'Copy');
                     copy.setAttribute('aria-label', 'Copy ' + row.label.toLowerCase());
                     copy.addEventListener('click', () => copyText(row.values.map(v => v.text).join('\n')));
-                    value.classList.add('whois-fact-list');
+                    value.classList.add('domain-fact-list');
                     value.appendChild(list);
                     value.appendChild(copy);
                 } else {
@@ -1448,7 +1666,7 @@
                         const part = textElement('span', '', v.text);
                         if (v.title) part.title = v.title;
                         value.appendChild(part);
-                        if (v.date) value.appendChild(textElement('span', 'whois-relative', '(' + relativeTime(v.date, now) + ')'));
+                        if (v.date) value.appendChild(textElement('span', 'domain-relative', '(' + relativeTime(v.date, now) + ')'));
                     });
                 }
                 facts.appendChild(rowEl);
@@ -1456,20 +1674,20 @@
             body.appendChild(facts);
 
             if (summary.contacts.length) {
-                body.appendChild(textElement('h3', 'whois-subheading', 'Contacts'));
+                body.appendChild(textElement('h3', 'domain-subheading', 'Contacts'));
                 const contacts = document.createElement('dl');
-                contacts.className = 'whois-facts';
+                contacts.className = 'domain-facts';
                 summary.contacts.forEach(contact => {
-                    const { row, value } = factRow(contact.role, 'whois-fact whois-contact');
+                    const { row, value } = factRow(contact.role, 'domain-fact domain-contact');
                     value.textContent = contactText(contact);
-                    if (contact.redacted) value.className = 'whois-redacted';
+                    if (contact.redacted) value.className = 'domain-redacted';
                     contacts.appendChild(row);
                 });
                 body.appendChild(contacts);
             }
 
             const footer = document.createElement('div');
-            footer.className = 'whois-summary-footer';
+            footer.className = 'domain-summary-footer';
             const provenance = document.createElement('div');
             if (summary.sources.length) provenance.appendChild(textElement('p', '', sourcesText(summary)));
             if (summary.refreshed) {
@@ -1491,7 +1709,8 @@
         // are dropped, and a record that cannot be summarised keeps its raw records.
         function displayableResult(result) {
             if (result.state !== 'ok') return result;
-            const failed = Object.assign({}, result, { state: 'error', message: UNDISPLAYABLE_MESSAGE });
+            // Asking again would bring back the same record, so this failure offers no Try again.
+            const failed = Object.assign({}, result, { state: 'error', message: UNDISPLAYABLE_MESSAGE, retryable: false });
             try {
                 [result.registry, result.registrar].forEach(record => record && recordText(record));
             } catch (e) {
@@ -1530,10 +1749,10 @@
         // A failure, marked as one in words as well as colour, with Try again when asking again can help.
         function errorBlock(message, tabName, retryable) {
             const block = document.createElement('div');
-            block.className = 'whois-error';
+            block.className = 'domain-error';
             const text = document.createElement('div');
-            text.appendChild(textElement('h2', 'whois-error-label', 'Error'));
-            text.appendChild(textElement('p', 'whois-message', message));
+            text.appendChild(textElement('h2', 'domain-error-label', 'Error'));
+            text.appendChild(textElement('p', 'domain-message', message));
             block.appendChild(text);
             if (retryable) block.appendChild(retryButton(tabName));
             return block;
@@ -1542,8 +1761,9 @@
         function renderResult(result, tabName) {
             els.result.textContent = '';
             if (result.state === 'none') {
-                els.result.appendChild(textElement('p', 'whois-message', result.message));
-                els.result.appendChild(textElement('p', 'whois-note', 'This does not guarantee the domain is available.'));
+                if (result.note) els.result.appendChild(textElement('p', 'domain-note', result.note));
+                els.result.appendChild(textElement('p', 'domain-message', result.message));
+                if (!result.publicSuffix) els.result.appendChild(textElement('p', 'domain-note', 'This does not guarantee the domain is available.'));
                 return;
             }
             let shown = null;
@@ -1552,7 +1772,7 @@
                     const now = new Date();
                     const summary = summarise(result, now);
                     shown = document.createDocumentFragment();
-                    summary.notes.forEach(note => shown.appendChild(textElement('p', 'whois-note', note)));
+                    summary.notes.forEach(note => shown.appendChild(textElement('p', 'domain-note', note)));
                     shown.appendChild(summaryCard(summary, now));
                     shown.appendChild(rawSections(result));
                 } catch (e) {
@@ -1562,7 +1782,8 @@
             if (!shown) {
                 const message = result.state === 'ok' ? UNDISPLAYABLE_MESSAGE : result.message;
                 shown = document.createDocumentFragment();
-                shown.appendChild(errorBlock(message, tabName, result.retryable !== false));
+                if (result.note) shown.appendChild(textElement('p', 'domain-note', result.note));
+                shown.appendChild(errorBlock(message, tabName, result.state !== 'ok' && result.retryable !== false));
                 try {
                     shown.appendChild(rawSections(result));
                 } catch (e) { /* records too deep to turn into text: the error stands alone */ }
@@ -1576,7 +1797,7 @@
             const tab = findTab(state.active);
             if (!tab) return;
             if (tab.status === 'loading') {
-                els.result.appendChild(textElement('p', 'whois-message', 'Looking up ' + readableName(tab.name) + '…'));
+                els.result.appendChild(textElement('p', 'domain-message', 'Looking up ' + readableName(tab.name) + '…'));
             } else if (tab.result) {
                 renderResult(tab.result, tab.name);
             }
@@ -1638,12 +1859,12 @@
         // The table's frame: a heading button per domain; renderCompare fills the body.
         function compareCard(names) {
             const card = document.createElement('section');
-            card.className = 'card whois-compare';
+            card.className = 'card domain-compare';
             card.dataset.names = names.join(',');
 
             const header = document.createElement('div');
             header.className = 'card-header';
-            const title = textElement('h2', 'whois-compare-title', 'Compare');
+            const title = textElement('h2', 'domain-compare-title', 'Compare');
             title.id = 'compare-title';
             header.appendChild(title);
             header.appendChild(textElement('span', 'spacer', ''));
@@ -1654,22 +1875,25 @@
 
             // The frame carries the fades that show more columns are hidden to either side.
             const frame = document.createElement('div');
-            frame.className = 'whois-compare-frame';
+            frame.className = 'domain-compare-frame';
             const scroller = document.createElement('div');
             scroller.className = 'scroll-x';
-            scroller.addEventListener('scroll', () => updateScrollFades(card));
+            scroller.addEventListener('scroll', () => {
+                stopRevealIfUserScrolled(scroller);
+                updateScrollFades(card);
+            });
             const table = document.createElement('table');
-            table.className = 'whois-compare-table';
+            table.className = 'domain-compare-table';
             table.setAttribute('aria-labelledby', 'compare-title');
-            table.style.setProperty('--whois-columns', names.length);
+            table.style.setProperty('--domain-columns', names.length);
 
             const headRow = table.createTHead().insertRow();
-            headRow.appendChild(textElement('td', 'whois-compare-corner', ''));
+            headRow.appendChild(textElement('td', 'domain-compare-corner', ''));
             names.forEach(name => {
                 const th = document.createElement('th');
                 th.scope = 'col';
                 th.dataset.name = name;
-                const open = textElement('button', 'whois-compare-domain', readableName(name));
+                const open = textElement('button', 'domain-compare-domain', readableName(name));
                 if (open.textContent !== name) open.title = name;
                 // The table goes away, so focus moves to the domain's pill.
                 open.addEventListener('click', () => {
@@ -1689,13 +1913,13 @@
 
         // Shows the left fade once scrolled away from the start and the right one until scrolled to the end.
         function updateScrollFades(card) {
-            const frame = card.querySelector('.whois-compare-frame');
+            const frame = card.querySelector('.domain-compare-frame');
             const scroller = frame.querySelector('.scroll-x');
             const hidden = scroller.scrollWidth - scroller.clientWidth;
-            const labelsEnd = frame.querySelector('.whois-compare-corner').getBoundingClientRect().right - frame.getBoundingClientRect().left;
-            frame.style.setProperty('--whois-fade-start', labelsEnd + 'px');
-            frame.classList.toggle('whois-fade-left', scroller.scrollLeft > 1);
-            frame.classList.toggle('whois-fade-right', scroller.scrollLeft < hidden - 1);
+            const labelsEnd = frame.querySelector('.domain-compare-corner').getBoundingClientRect().right - frame.getBoundingClientRect().left;
+            frame.style.setProperty('--domain-fade-start', labelsEnd + 'px');
+            frame.classList.toggle('domain-fade-left', scroller.scrollLeft > 1);
+            frame.classList.toggle('domain-fade-right', scroller.scrollLeft < hidden - 1);
         }
 
         // Marks each heading whose registrar record failed with a Partial badge, and says so in its button's name.
@@ -1721,7 +1945,7 @@
         // facts shows its message once, in a cell spanning every row.
         function renderCompare() {
             const names = state.tabs.map(tab => tab.name);
-            let card = els.result.querySelector('.whois-compare');
+            let card = els.result.querySelector('.domain-compare');
             if (!card || card.dataset.names !== names.join(',')) {
                 els.result.textContent = '';
                 card = compareCard(names);
@@ -1743,7 +1967,8 @@
                     if (!summary) {
                         if (i > 0) return;
                         const tab = state.tabs[column];
-                        const message = textElement('td', 'whois-compare-message', cells[0]);
+                        const message = textElement('td', 'domain-compare-message', cells[0]);
+                        message.dataset.name = tab.name;
                         message.rowSpan = COMPARE_LABELS.length;
                         if (tab.status === 'done' && tab.result.state === 'error' && tab.result.retryable !== false) {
                             message.appendChild(document.createElement('br'));
@@ -1753,15 +1978,15 @@
                         return;
                     }
                     // An empty fact shows a muted dash; Copy table keeps it empty.
-                    const cell = textElement('td', cells[i] ? '' : 'whois-compare-empty', cells[i] || '—');
-                    if (WRAPPING_LABELS.includes(label)) cell.classList.add('whois-compare-wraps');
+                    const cell = textElement('td', cells[i] ? '' : 'domain-compare-empty', cells[i] || '—');
+                    if (WRAPPING_LABELS.includes(label)) cell.classList.add('domain-compare-wraps');
                     const badge = label === 'Expires' && expiryBadge(summary);
                     if (badge) cell.appendChild(badge);
                     row.appendChild(cell);
                 });
             });
             markPartialColumns(card);
-            revealAddedColumn();
+            revealFinishedColumn();
             updateScrollFades(card);
         }
 
@@ -1779,7 +2004,7 @@
         }
 
         function tabButtons() {
-            return Array.from(els.tabs.querySelectorAll('.whois-tab .chip'));
+            return Array.from(els.tabs.querySelectorAll('.domain-tab .chip'));
         }
 
         // Focuses the tab at `index`, or the last one when fewer are left; the input when none are.
@@ -1791,10 +2016,10 @@
 
         function renderTabs() {
             // Rebuilding the row would drop keyboard focus, so note which domain and which of its buttons had it.
-            const wrappers = Array.from(els.tabs.querySelectorAll('.whois-tab'));
+            const wrappers = Array.from(els.tabs.querySelectorAll('.domain-tab'));
             const focusIndex = wrappers.findIndex(wrapper => wrapper.contains(document.activeElement));
             const focusName = focusIndex >= 0 ? wrappers[focusIndex].dataset.name : null;
-            const focusClose = focusIndex >= 0 && document.activeElement.classList.contains('whois-tab-close');
+            const focusClose = focusIndex >= 0 && document.activeElement.classList.contains('domain-tab-close');
 
             // The Compare button stays in place at the end of the row; only the domain pills are rebuilt.
             wrappers.forEach(wrapper => wrapper.remove());
@@ -1806,12 +2031,12 @@
                 const selected = state.view === 'single' && tab.name === state.active;
                 const look = tabState(tab);
                 const wrapper = document.createElement('div');
-                wrapper.className = 'whois-tab whois-tab-' + look + (selected ? ' whois-tab-selected' : '');
+                wrapper.className = 'domain-tab domain-tab-' + look + (selected ? ' domain-tab-selected' : '');
                 wrapper.dataset.name = tab.name;
 
                 const readable = readableName(tab.name);
                 const button = textElement('button', 'chip', readable);
-                const marker = textElement('span', 'whois-tab-marker', TAB_STATES[look].marker);
+                const marker = textElement('span', 'domain-tab-marker', TAB_STATES[look].marker);
                 marker.setAttribute('aria-hidden', 'true');
                 button.appendChild(marker);
                 button.setAttribute('aria-pressed', String(selected));
@@ -1823,7 +2048,7 @@
                 if (title) button.title = title;
                 button.addEventListener('click', () => selectTab(tab.name));
 
-                const close = textElement('button', 'whois-tab-close', '×');
+                const close = textElement('button', 'domain-tab-close', '×');
                 close.setAttribute('aria-label', 'Close ' + readable);
                 close.addEventListener('click', event => {
                     // The second click of a double click would land on the next tab's ×, which slides under the pointer.
@@ -1836,7 +2061,7 @@
                 els.tabs.insertBefore(wrapper, els.compare);
             });
 
-            const rebuilt = Array.from(els.tabs.querySelectorAll('.whois-tab'));
+            const rebuilt = Array.from(els.tabs.querySelectorAll('.domain-tab'));
             if (focusIndex >= 0 && rebuilt.length) {
                 // The same domain if it is still open, otherwise whichever tab now sits in its place.
                 const wrapper = rebuilt.find(w => w.dataset.name === focusName) || rebuilt[Math.min(focusIndex, rebuilt.length - 1)];
@@ -1880,6 +2105,7 @@
                 columnToReveal = target;
                 saveState();
                 render();
+                revealColumn(target);
                 fetchCompareColumns();
                 return refused;
             }
@@ -1889,19 +2115,44 @@
         }
 
         function compareHeading(name) {
-            return Array.from(els.result.querySelectorAll('.whois-compare thead th[scope="col"]')).find(th => th.dataset.name === name) || null;
+            return Array.from(els.result.querySelectorAll('.domain-compare thead th[scope="col"]')).find(th => th.dataset.name === name) || null;
         }
 
-        // The column added while comparing; it is scrolled into view after every redraw until its lookup is done,
-        // because its values widen it only once they arrive.
+        // The column added while comparing. It is scrolled into view when it is added and again when its lookup
+        // finishes (its values widen it), unless the user scrolls the table in between; `revealedScrollLeft` is
+        // where the last reveal left the table, so a scroll to anywhere else is the user's.
         let columnToReveal = null;
+        let revealedScrollLeft = null;
 
-        function revealAddedColumn() {
+        // Scrolls the table sideways only, so the page never moves, until the column sits clear of the sticky labels.
+        function revealColumn(name) {
+            const heading = compareHeading(name);
+            if (!heading) return;
+            const scroller = heading.closest('.scroll-x');
+            const labelsEnd = scroller.querySelector('.domain-compare-corner').getBoundingClientRect().right;
+            const areaRight = scroller.getBoundingClientRect().right;
+            const box = heading.getBoundingClientRect();
+            let shift = 0;
+            if (box.left < labelsEnd) shift = box.left - labelsEnd;
+            else if (box.right > areaRight) shift = Math.min(box.right - areaRight, box.left - labelsEnd);
+            scroller.scrollLeft += shift;
+            revealedScrollLeft = scroller.scrollLeft;
+        }
+
+        function revealFinishedColumn() {
             if (!columnToReveal) return;
-            const heading = compareHeading(columnToReveal);
-            if (heading) heading.scrollIntoView({ block: 'nearest', inline: 'nearest' });
             const tab = findTab(columnToReveal);
-            if (!tab || tab.status === 'done') columnToReveal = null;
+            if (tab && tab.status !== 'done') return;
+            if (tab) revealColumn(columnToReveal);
+            columnToReveal = null;
+            revealedScrollLeft = null;
+        }
+
+        // A scroll event from a table since rebuilt (it can arrive late) says nothing about the user.
+        function stopRevealIfUserScrolled(scroller) {
+            if (!scroller.isConnected || revealedScrollLeft === null || Math.abs(scroller.scrollLeft - revealedScrollLeft) <= 1) return;
+            columnToReveal = null;
+            revealedScrollLeft = null;
         }
 
         function selectTab(name) {
@@ -1985,7 +2236,7 @@
                         // A tab is never left loading: it ends as failed, and the error still surfaces.
                         if (tab.status === 'loading') {
                             tab.status = 'done';
-                            tab.result = failedResult(tab.name, UNDISPLAYABLE_MESSAGE);
+                            tab.result = Object.assign(failedResult(tab.name, UNDISPLAYABLE_MESSAGE), { retryable: false });
                             renderTabChange(tab);
                         }
                         throw e;
@@ -1998,9 +2249,19 @@
             }
         }
 
-        // Stores a finished lookup. The screen changes only when it lands in the selected tab.
+        // Whether keyboard focus is on a compare column's heading or inside its message cell.
+        function columnHasFocus(name) {
+            const focused = document.activeElement;
+            const column = focused && els.result.contains(focused) ? focused.closest('[data-name]') : null;
+            return !!column && column.dataset.name === name;
+        }
+
+        // Stores a finished lookup, renaming the tab when the result is for its registered domain.
+        // The screen changes only when it lands in the selected tab.
         function storeResult(tab, result) {
             let target = tab;
+            // A rename rebuilds the compare table, which would drop focus from the column.
+            const keepColumnFocus = state.view === 'compare' && result.name !== tab.name && columnHasFocus(tab.name);
             if (result.name !== tab.name) {
                 const existing = findTab(result.name);
                 if (existing) {
@@ -2022,6 +2283,8 @@
                 target.result = result;
             }
             renderTabChange(target);
+            const heading = keepColumnFocus && compareHeading(target.name);
+            if (heading) heading.querySelector('button').focus();
         }
 
         // Redraws the row, and the result area too when it shows `tab`.
@@ -2096,7 +2359,7 @@
             els.compare.addEventListener('click', toggleCompare);
             els.tabs.addEventListener('keydown', moveTabFocus);
             window.addEventListener('resize', () => {
-                const card = els.result.querySelector('.whois-compare');
+                const card = els.result.querySelector('.domain-compare');
                 if (card) updateScrollFades(card);
             });
             els.domain.addEventListener('keydown', event => {
