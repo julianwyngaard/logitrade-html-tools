@@ -1,4 +1,4 @@
-# WHOIS Lookup
+# Domain Lookup (RDAP, formerly WHOIS)
 
 Look up who registered a domain, when, and how it is set up, using RDAP (the official successor to WHOIS), straight from your browser.
 
@@ -43,7 +43,7 @@ Opening a link looks up only the selected domain (or every domain in compare vie
 - Coverage depends on IANA's list. All generic top-level domains (`.com`, `.org`, `.dev`, `.ai` and so on) and many country domains (`.uk`, `.au`, `.fr`, `.nl`, `.ca`, `.br`, `.in`) are covered. `.io`, `.us`, `.ch`, `.me` and `.co` use their registries' own RDAP servers, because IANA's list does not include them yet. Several country domains, including `.de`, `.eu`, `.jp` and `.cn`, had no RDAP server in the list on 2026-12-05, so they show "Can't look up .de domains" (or the matching ending). A browser cannot use the old WHOIS protocol, so there is no fallback for them. The few registries that offer only plain `http://` are treated the same way, because a secure page cannot call them.
 - Contact details are usually redacted by registries and registrars for privacy; the abuse contact is often the only one shown in full.
 - "Registry data last refreshed" is the registry's own date; it is left out when the registry gives none.
-- Only domain names are stored in your browser: the open tabs, the selected one and the view, in localStorage key `whois-lookup-state`. Lookup results are always fetched fresh. IANA's server list is kept for 24 hours in `whois-lookup-servers`, and the ICANN rules of the Public Suffix List for 24 hours in `whois-lookup-suffixes`; Clear leaves both in place.
+- Only domain names are stored in your browser: the open tabs, the selected one and the view, in localStorage key `domain-lookup-state`. Lookup results are always fetched fresh. IANA's server list is kept for 24 hours in `domain-lookup-servers`, and the ICANN rules of the Public Suffix List for 24 hours in `domain-lookup-suffixes`; Clear leaves both in place.
 - Each request gives up after 10 seconds. Compare runs at most three lookups at a time.
 - Record values are rendered as text, so a malicious registry record cannot inject markup. Only `https:` links from a record are followed.
 
@@ -54,3 +54,5 @@ Opening a link looks up only the selected domain (or every domain in compare vie
 ## Updated
 
 2026-12-05 - Finds the registered domain with the Public Suffix List; looks up .io, .us, .ch, .me and .co; says on the page that it uses RDAP; steadier compare table and clearer failed lookups
+
+2026-12-06 - Renamed from WHOIS Lookup to Domain Lookup; the address is now domain-lookup.html

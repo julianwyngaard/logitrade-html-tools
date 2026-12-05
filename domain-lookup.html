@@ -3,22 +3,22 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WHOIS Lookup - tools.julianwyngaard.dev</title>
+    <title>Domain Lookup (RDAP, formerly WHOIS) - tools.julianwyngaard.dev</title>
     <link rel="stylesheet" href="tools.css">
     <style>
-        /* Tool-specific styles, scoped under .whois-… classes. */
-        .whois-message {
+        /* Tool-specific styles, scoped under .domain-… classes. */
+        .domain-message {
             margin: 0 0 1rem;
         }
 
-        .whois-note {
+        .domain-note {
             margin: 0 0 1rem;
             color: var(--muted);
             font-size: 0.9rem;
         }
 
         /* A failed lookup: marked by the "Error" label as well as the error colours. */
-        .whois-error {
+        .domain-error {
             display: flex;
             flex-wrap: wrap;
             align-items: center;
@@ -30,12 +30,12 @@
             border-radius: var(--radius);
         }
 
-        .whois-error .whois-message {
+        .domain-error .domain-message {
             margin: 0;
             overflow-wrap: anywhere;
         }
 
-        .whois-error-label {
+        .domain-error-label {
             margin: 0 0 0.25rem;
             font-size: 0.72rem;
             font-weight: 700;
@@ -44,68 +44,68 @@
             color: var(--err-ink);
         }
 
-        .whois-ascii-name {
+        .domain-ascii-name {
             margin-left: 0.5rem;
             font-size: 0.85rem;
             font-weight: 400;
             color: var(--muted);
         }
 
-        .whois-raw {
+        .domain-raw {
             margin-bottom: 1rem;
             border: 1px solid var(--line);
             border-radius: var(--radius);
         }
 
-        .whois-raw summary {
+        .domain-raw summary {
             padding: 0.5rem 0.75rem;
             font-size: 0.9rem;
             font-weight: 600;
             cursor: pointer;
         }
 
-        .whois-raw-body {
+        .domain-raw-body {
             padding: 0 0.75rem 0.75rem;
         }
 
-        .whois-raw-actions {
+        .domain-raw-actions {
             display: flex;
             justify-content: flex-end;
             margin-bottom: 0.5rem;
         }
 
-        .whois-raw pre {
+        .domain-raw pre {
             margin: 0;
             max-height: 30rem;
             white-space: pre-wrap;
             word-break: break-word;
         }
-        .whois-summary-name,
-        .whois-compare-title {
+        .domain-summary-name,
+        .domain-compare-title {
             margin: 0;
             font-size: 1rem;
             font-weight: 600;
             word-break: break-all;
         }
 
-        .whois-summary .card-body {
+        .domain-summary .card-body {
             padding: 1rem;
         }
 
-        .whois-headline {
+        .domain-headline {
             margin: 0 0 1rem;
         }
 
-        .whois-headline .badge {
+        .domain-headline .badge {
             margin-left: 0.5rem;
             vertical-align: 0.1rem;
         }
 
-        .whois-facts {
+        .domain-facts {
             margin: 0;
         }
 
-        .whois-fact {
+        .domain-fact {
             display: grid;
             grid-template-columns: 8rem minmax(0, 1fr);
             column-gap: 1rem;
@@ -114,8 +114,8 @@
         }
 
         /* Micro labels, as tools.css styles label and th. */
-        .whois-fact dt,
-        .whois-subheading {
+        .domain-fact dt,
+        .domain-subheading {
             font-size: 0.72rem;
             font-weight: 700;
             letter-spacing: 0.04em;
@@ -123,48 +123,48 @@
             color: var(--muted);
         }
 
-        .whois-fact dd {
+        .domain-fact dd {
             margin: 0;
             font-size: 0.95rem;
             overflow-wrap: anywhere;
         }
 
-        .whois-contact dt {
+        .domain-contact dt {
             font-size: 0.9rem;
             font-weight: 400;
             letter-spacing: 0;
             text-transform: none;
         }
 
-        .whois-relative {
+        .domain-relative {
             margin-left: 0.5rem;
             color: var(--muted);
         }
 
-        .whois-redacted {
+        .domain-redacted {
             color: var(--muted);
         }
 
-        .whois-fact-list {
+        .domain-fact-list {
             display: flex;
             align-items: flex-start;
             gap: 0.5rem;
         }
 
-        .whois-ns-list {
+        .domain-ns-list {
             flex: 1;
             margin: 0;
             padding: 0;
             list-style: none;
         }
 
-        .whois-subheading {
+        .domain-subheading {
             margin: 1rem 0 0.25rem;
             padding-top: 1rem;
             border-top: 1px solid var(--line);
         }
 
-        .whois-summary-footer {
+        .domain-summary-footer {
             display: flex;
             flex-wrap: wrap;
             align-items: flex-end;
@@ -177,41 +177,41 @@
             border-top: 1px solid var(--line);
         }
 
-        .whois-summary-footer p {
+        .domain-summary-footer p {
             margin: 0;
             overflow-wrap: anywhere;
         }
 
-        .whois-tabs {
+        .domain-tabs {
             display: flex;
             flex-wrap: wrap;
             gap: 0.5rem;
             margin-bottom: 1rem;
         }
 
-        .whois-tabs[hidden] {
+        .domain-tabs[hidden] {
             display: none;
         }
 
         /* Each tab is one pill split in two: the name selects, the × closes. */
-        .whois-tab {
+        .domain-tab {
             display: inline-flex;
         }
 
-        .whois-tab .chip {
+        .domain-tab .chip {
             padding: 0.3rem 0.35rem 0.3rem 0.75rem;
             border-radius: var(--radius-pill) 0 0 var(--radius-pill);
         }
 
         /* The marker keeps its width when empty, so pills do not shift as lookups start and finish. */
-        .whois-tab-marker {
+        .domain-tab-marker {
             display: inline-block;
             width: 1ch;
             margin-left: 0.2rem;
             text-align: left;
         }
 
-        .whois-tab-close {
+        .domain-tab-close {
             margin-left: -1px;
             padding: 0 0.65rem 0 0.55rem;
             font-size: 1rem;
@@ -221,100 +221,100 @@
             border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
         }
 
-        .whois-tab button:focus-visible {
+        .domain-tab button:focus-visible {
             position: relative;
             z-index: 1;
         }
 
-        .whois-tab-idle .chip,
-        .whois-tab-idle .whois-tab-close {
+        .domain-tab-idle .chip,
+        .domain-tab-idle .domain-tab-close {
             color: var(--muted);
             background: var(--surface);
             border-style: dashed;
         }
 
-        .whois-tab-idle .chip:hover {
+        .domain-tab-idle .chip:hover {
             background: var(--surface-hover);
         }
 
-        .whois-tab-failed .chip {
+        .domain-tab-failed .chip {
             color: var(--err-ink);
         }
 
-        .whois-tab-selected .chip,
-        .whois-tab-selected .whois-tab-close {
+        .domain-tab-selected .chip,
+        .domain-tab-selected .domain-tab-close {
             color: #fff;
             background: var(--primary);
             border-color: var(--primary);
         }
 
-        .whois-tab-selected .whois-tab-close {
+        .domain-tab-selected .domain-tab-close {
             border-left-color: color-mix(in srgb, var(--surface) 45%, var(--primary));
         }
 
-        .whois-tab-close:hover {
+        .domain-tab-close:hover {
             color: var(--err-ink);
             background: var(--err-bg);
         }
 
         /* The selected pill darkens on hover, as the selected segmented button does. */
-        .whois-tab-selected .chip:hover,
-        .whois-tab-selected .whois-tab-close:hover {
+        .domain-tab-selected .chip:hover,
+        .domain-tab-selected .domain-tab-close:hover {
             color: #fff;
             background: var(--primary-dark);
             border-color: var(--primary-dark);
         }
 
-        .whois-compare-button {
+        .domain-compare-button {
             margin-left: auto;
             padding: 0.3rem 0.9rem;
             font-size: 0.8rem;
             border-radius: var(--radius-pill);
         }
 
-        .whois-compare-button[aria-pressed="true"] {
+        .domain-compare-button[aria-pressed="true"] {
             color: #fff;
             background: var(--primary);
             border-color: var(--primary);
         }
 
-        .whois-compare-button[aria-pressed="true"]:hover {
+        .domain-compare-button[aria-pressed="true"]:hover {
             background: var(--primary-dark);
             border-color: var(--primary-dark);
         }
 
-        .whois-compare {
-            --whois-label-width: 8rem;
-            --whois-column-width: 10rem;
+        .domain-compare {
+            --domain-label-width: 8rem;
+            --domain-column-width: 10rem;
         }
 
         /* Every domain column is at least the minimum width and grows to fit its longest value;
            past the page width the table scrolls sideways. */
         /* Separate borders, so each sticky label cell paints its own rule: collapsed borders belong to
            the table, and text scrolling under the labels would show through them. */
-        .whois-compare-table {
-            min-width: calc(var(--whois-label-width) + var(--whois-columns) * var(--whois-column-width));
+        .domain-compare-table {
+            min-width: calc(var(--domain-label-width) + var(--domain-columns) * var(--domain-column-width));
             border-collapse: separate;
             border-spacing: 0;
         }
 
         /* Both width and min-width, as the table may otherwise narrow the label column under the left fade. */
-        .whois-compare-corner {
-            width: var(--whois-label-width);
-            min-width: var(--whois-label-width);
+        .domain-compare-corner {
+            width: var(--domain-label-width);
+            min-width: var(--domain-label-width);
         }
 
-        .whois-compare-table th[scope="col"] {
-            min-width: var(--whois-column-width);
+        .domain-compare-table th[scope="col"] {
+            min-width: var(--domain-column-width);
         }
 
         /* Fades along the edges show that more columns are hidden; the left one starts past the sticky labels. */
-        .whois-compare-frame {
+        .domain-compare-frame {
             position: relative;
         }
 
-        .whois-compare-frame::before,
-        .whois-compare-frame::after {
+        .domain-compare-frame::before,
+        .domain-compare-frame::after {
             content: '';
             position: absolute;
             top: 0;
@@ -325,25 +325,25 @@
             opacity: 0;
         }
 
-        .whois-compare-frame::before {
+        .domain-compare-frame::before {
             /* The label column can grow past its set width to fit its labels, so the page measures where it ends. */
-            left: var(--whois-fade-start, var(--whois-label-width));
+            left: var(--domain-fade-start, var(--domain-label-width));
             background: linear-gradient(to right, var(--surface), transparent);
         }
 
-        .whois-compare-frame::after {
+        .domain-compare-frame::after {
             right: 0;
             background: linear-gradient(to left, var(--surface), transparent);
         }
 
-        .whois-compare-frame.whois-fade-left::before,
-        .whois-compare-frame.whois-fade-right::after {
+        .domain-compare-frame.domain-fade-left::before,
+        .domain-compare-frame.domain-fade-right::after {
             opacity: 1;
         }
 
         /* The row labels stay in view while the domain columns scroll under them. */
-        .whois-compare-corner,
-        .whois-compare-table th[scope="row"] {
+        .domain-compare-corner,
+        .domain-compare-table th[scope="row"] {
             position: sticky;
             left: 0;
             z-index: 1;
@@ -352,43 +352,43 @@
         }
 
         /* tools.css drops the last row's rule; the heading row keeps it to separate it from the facts. */
-        .whois-compare-table thead td {
+        .domain-compare-table thead td {
             border-bottom: 1px solid var(--line);
         }
 
-        .whois-compare-table tbody tr:last-child th {
+        .domain-compare-table tbody tr:last-child th {
             border-bottom: none;
         }
 
         /* Labels are smaller than values, so rows line up on the first line of text rather than the top. */
-        .whois-compare-table tbody th,
-        .whois-compare-table td {
+        .domain-compare-table tbody th,
+        .domain-compare-table td {
             vertical-align: baseline;
         }
 
         /* Values never wrap inside themselves: one per line, and the column grows instead. */
-        .whois-compare-table td {
+        .domain-compare-table td {
             white-space: pre;
         }
 
         /* Names may wrap between words, never inside one. */
-        .whois-compare-table td.whois-compare-wraps {
+        .domain-compare-table td.domain-compare-wraps {
             white-space: pre-line;
         }
 
-        .whois-compare-table td.whois-compare-empty {
+        .domain-compare-table td.domain-compare-empty {
             color: var(--muted);
         }
 
-        .whois-compare-table td .badge {
+        .domain-compare-table td .badge {
             margin-left: 0.35rem;
             white-space: nowrap;
         }
 
         /* The message spans down to the card's edge, which needs no rule of its own,
            and wraps within the minimum column width. */
-        .whois-compare-table td.whois-compare-message {
-            width: var(--whois-column-width);
+        .domain-compare-table td.domain-compare-message {
+            width: var(--domain-column-width);
             vertical-align: top;
             white-space: normal;
             overflow-wrap: anywhere;
@@ -396,15 +396,15 @@
             border-bottom: none;
         }
 
-        .whois-compare-message button {
+        .domain-compare-message button {
             margin-top: 0.5rem;
         }
 
-        .whois-compare-table th .badge {
+        .domain-compare-table th .badge {
             margin-left: 0.35rem;
         }
 
-        .whois-compare-domain {
+        .domain-compare-domain {
             padding: 0;
             font-size: 0.9rem;
             font-weight: 600;
@@ -415,24 +415,24 @@
             overflow-wrap: anywhere;
         }
 
-        .whois-compare-domain:hover {
+        .domain-compare-domain:hover {
             background: none;
             text-decoration: underline;
         }
 
         @media (max-width: 640px) {
-            .whois-tab .chip,
-            .whois-tab-close,
-            .whois-compare-button {
+            .domain-tab .chip,
+            .domain-tab-close,
+            .domain-compare-button {
                 min-height: 2.25rem;
             }
 
-            .whois-compare {
-                --whois-label-width: 7rem;
-                --whois-column-width: 9.5rem;
+            .domain-compare {
+                --domain-label-width: 7rem;
+                --domain-column-width: 9.5rem;
             }
 
-            .whois-fact {
+            .domain-fact {
                 grid-template-columns: minmax(0, 1fr);
                 row-gap: 0.1rem;
                 padding: 0.4rem 0;
@@ -442,8 +442,8 @@
 </head>
 <body>
     <a href="index.html" class="back-link">&larr; All Tools</a>
-    <h1>WHOIS Lookup</h1>
-    <p class="lede">Enter one or more domains to see who registered them, when, and how they are set up, using RDAP (the successor to WHOIS).</p>
+    <h1>Domain Lookup (RDAP, formerly WHOIS)</h1>
+    <p class="lede">Enter one or more domains to see who registered them, when, and how they are set up.</p>
 
     <div class="field">
         <label for="domain">Domain</label>
@@ -457,8 +457,8 @@
     </div>
 
     <main>
-        <div id="tabs" class="whois-tabs" role="group" aria-label="Open domains" hidden>
-            <button id="compare" class="whois-compare-button" aria-pressed="false" hidden>Compare</button>
+        <div id="tabs" class="domain-tabs" role="group" aria-label="Open domains" hidden>
+            <button id="compare" class="domain-compare-button" aria-pressed="false" hidden>Compare</button>
         </div>
         <div id="result"></div>
     </main>
@@ -471,13 +471,13 @@
     </footer>
 
     <script>
-        // ABOUTME: WHOIS Lookup — shows the registration record for a domain using RDAP, the successor to WHOIS.
+        // ABOUTME: Domain Lookup — shows the registration record for a domain using RDAP, the successor to WHOIS.
         // ABOUTME: Finds the registered domain with the Public Suffix List and its RDAP server in IANA's list, asks the registry, then the registrar.
 
-        const STORAGE_KEY = 'whois-lookup-state';
-        const SERVERS_KEY = 'whois-lookup-servers';
+        const STORAGE_KEY = 'domain-lookup-state';
+        const SERVERS_KEY = 'domain-lookup-servers';
         const SERVERS_URL = 'https://data.iana.org/rdap/dns.json';
-        const SUFFIXES_KEY = 'whois-lookup-suffixes';
+        const SUFFIXES_KEY = 'domain-lookup-suffixes';
         const SUFFIXES_URL = 'https://publicsuffix.org/list/public_suffix_list.dat';
         const LIST_MAX_AGE_MS = 86400000;
         const MAX_TABS = 10;
@@ -1581,13 +1581,13 @@
         function rawSection(title, record) {
             const json = recordText(record);
             const details = document.createElement('details');
-            details.className = 'whois-raw';
+            details.className = 'domain-raw';
             details.appendChild(textElement('summary', '', title));
 
             const body = document.createElement('div');
-            body.className = 'whois-raw-body';
+            body.className = 'domain-raw-body';
             const actions = document.createElement('div');
-            actions.className = 'whois-raw-actions';
+            actions.className = 'domain-raw-actions';
             const copy = textElement('button', 'small', 'Copy');
             copy.setAttribute('aria-label', 'Copy ' + title.toLowerCase());
             copy.addEventListener('click', () => copyText(json));
@@ -1626,12 +1626,12 @@
 
         function summaryCard(summary, now) {
             const card = document.createElement('section');
-            card.className = 'card whois-summary';
+            card.className = 'card domain-summary';
 
             const header = document.createElement('div');
             header.className = 'card-header';
-            const heading = textElement('h2', 'whois-summary-name', readableName(summary.name));
-            if (heading.textContent !== summary.name) heading.appendChild(textElement('span', 'whois-ascii-name', summary.name));
+            const heading = textElement('h2', 'domain-summary-name', readableName(summary.name));
+            if (heading.textContent !== summary.name) heading.appendChild(textElement('span', 'domain-ascii-name', summary.name));
             header.appendChild(heading);
             header.appendChild(textElement('span', 'spacer', ''));
             const copySummary = textElement('button', 'small', 'Copy summary');
@@ -1641,23 +1641,23 @@
 
             const body = document.createElement('div');
             body.className = 'card-body';
-            const headline = textElement('p', 'whois-headline', summary.headline);
+            const headline = textElement('p', 'domain-headline', summary.headline);
             const badge = expiryBadge(summary);
             if (badge) headline.appendChild(badge);
             body.appendChild(headline);
 
             const facts = document.createElement('dl');
-            facts.className = 'whois-facts';
+            facts.className = 'domain-facts';
             summaryRows(summary).forEach(row => {
-                const { row: rowEl, value } = factRow(row.label, 'whois-fact');
+                const { row: rowEl, value } = factRow(row.label, 'domain-fact');
                 if (row.list) {
                     const list = document.createElement('ul');
-                    list.className = 'whois-ns-list';
+                    list.className = 'domain-ns-list';
                     row.values.forEach(v => list.appendChild(textElement('li', '', v.text)));
                     const copy = textElement('button', 'small', 'Copy');
                     copy.setAttribute('aria-label', 'Copy ' + row.label.toLowerCase());
                     copy.addEventListener('click', () => copyText(row.values.map(v => v.text).join('\n')));
-                    value.classList.add('whois-fact-list');
+                    value.classList.add('domain-fact-list');
                     value.appendChild(list);
                     value.appendChild(copy);
                 } else {
@@ -1666,7 +1666,7 @@
                         const part = textElement('span', '', v.text);
                         if (v.title) part.title = v.title;
                         value.appendChild(part);
-                        if (v.date) value.appendChild(textElement('span', 'whois-relative', '(' + relativeTime(v.date, now) + ')'));
+                        if (v.date) value.appendChild(textElement('span', 'domain-relative', '(' + relativeTime(v.date, now) + ')'));
                     });
                 }
                 facts.appendChild(rowEl);
@@ -1674,20 +1674,20 @@
             body.appendChild(facts);
 
             if (summary.contacts.length) {
-                body.appendChild(textElement('h3', 'whois-subheading', 'Contacts'));
+                body.appendChild(textElement('h3', 'domain-subheading', 'Contacts'));
                 const contacts = document.createElement('dl');
-                contacts.className = 'whois-facts';
+                contacts.className = 'domain-facts';
                 summary.contacts.forEach(contact => {
-                    const { row, value } = factRow(contact.role, 'whois-fact whois-contact');
+                    const { row, value } = factRow(contact.role, 'domain-fact domain-contact');
                     value.textContent = contactText(contact);
-                    if (contact.redacted) value.className = 'whois-redacted';
+                    if (contact.redacted) value.className = 'domain-redacted';
                     contacts.appendChild(row);
                 });
                 body.appendChild(contacts);
             }
 
             const footer = document.createElement('div');
-            footer.className = 'whois-summary-footer';
+            footer.className = 'domain-summary-footer';
             const provenance = document.createElement('div');
             if (summary.sources.length) provenance.appendChild(textElement('p', '', sourcesText(summary)));
             if (summary.refreshed) {
@@ -1749,10 +1749,10 @@
         // A failure, marked as one in words as well as colour, with Try again when asking again can help.
         function errorBlock(message, tabName, retryable) {
             const block = document.createElement('div');
-            block.className = 'whois-error';
+            block.className = 'domain-error';
             const text = document.createElement('div');
-            text.appendChild(textElement('h2', 'whois-error-label', 'Error'));
-            text.appendChild(textElement('p', 'whois-message', message));
+            text.appendChild(textElement('h2', 'domain-error-label', 'Error'));
+            text.appendChild(textElement('p', 'domain-message', message));
             block.appendChild(text);
             if (retryable) block.appendChild(retryButton(tabName));
             return block;
@@ -1761,9 +1761,9 @@
         function renderResult(result, tabName) {
             els.result.textContent = '';
             if (result.state === 'none') {
-                if (result.note) els.result.appendChild(textElement('p', 'whois-note', result.note));
-                els.result.appendChild(textElement('p', 'whois-message', result.message));
-                if (!result.publicSuffix) els.result.appendChild(textElement('p', 'whois-note', 'This does not guarantee the domain is available.'));
+                if (result.note) els.result.appendChild(textElement('p', 'domain-note', result.note));
+                els.result.appendChild(textElement('p', 'domain-message', result.message));
+                if (!result.publicSuffix) els.result.appendChild(textElement('p', 'domain-note', 'This does not guarantee the domain is available.'));
                 return;
             }
             let shown = null;
@@ -1772,7 +1772,7 @@
                     const now = new Date();
                     const summary = summarise(result, now);
                     shown = document.createDocumentFragment();
-                    summary.notes.forEach(note => shown.appendChild(textElement('p', 'whois-note', note)));
+                    summary.notes.forEach(note => shown.appendChild(textElement('p', 'domain-note', note)));
                     shown.appendChild(summaryCard(summary, now));
                     shown.appendChild(rawSections(result));
                 } catch (e) {
@@ -1782,7 +1782,7 @@
             if (!shown) {
                 const message = result.state === 'ok' ? UNDISPLAYABLE_MESSAGE : result.message;
                 shown = document.createDocumentFragment();
-                if (result.note) shown.appendChild(textElement('p', 'whois-note', result.note));
+                if (result.note) shown.appendChild(textElement('p', 'domain-note', result.note));
                 shown.appendChild(errorBlock(message, tabName, result.state !== 'ok' && result.retryable !== false));
                 try {
                     shown.appendChild(rawSections(result));
@@ -1797,7 +1797,7 @@
             const tab = findTab(state.active);
             if (!tab) return;
             if (tab.status === 'loading') {
-                els.result.appendChild(textElement('p', 'whois-message', 'Looking up ' + readableName(tab.name) + '…'));
+                els.result.appendChild(textElement('p', 'domain-message', 'Looking up ' + readableName(tab.name) + '…'));
             } else if (tab.result) {
                 renderResult(tab.result, tab.name);
             }
@@ -1859,12 +1859,12 @@
         // The table's frame: a heading button per domain; renderCompare fills the body.
         function compareCard(names) {
             const card = document.createElement('section');
-            card.className = 'card whois-compare';
+            card.className = 'card domain-compare';
             card.dataset.names = names.join(',');
 
             const header = document.createElement('div');
             header.className = 'card-header';
-            const title = textElement('h2', 'whois-compare-title', 'Compare');
+            const title = textElement('h2', 'domain-compare-title', 'Compare');
             title.id = 'compare-title';
             header.appendChild(title);
             header.appendChild(textElement('span', 'spacer', ''));
@@ -1875,7 +1875,7 @@
 
             // The frame carries the fades that show more columns are hidden to either side.
             const frame = document.createElement('div');
-            frame.className = 'whois-compare-frame';
+            frame.className = 'domain-compare-frame';
             const scroller = document.createElement('div');
             scroller.className = 'scroll-x';
             scroller.addEventListener('scroll', () => {
@@ -1883,17 +1883,17 @@
                 updateScrollFades(card);
             });
             const table = document.createElement('table');
-            table.className = 'whois-compare-table';
+            table.className = 'domain-compare-table';
             table.setAttribute('aria-labelledby', 'compare-title');
-            table.style.setProperty('--whois-columns', names.length);
+            table.style.setProperty('--domain-columns', names.length);
 
             const headRow = table.createTHead().insertRow();
-            headRow.appendChild(textElement('td', 'whois-compare-corner', ''));
+            headRow.appendChild(textElement('td', 'domain-compare-corner', ''));
             names.forEach(name => {
                 const th = document.createElement('th');
                 th.scope = 'col';
                 th.dataset.name = name;
-                const open = textElement('button', 'whois-compare-domain', readableName(name));
+                const open = textElement('button', 'domain-compare-domain', readableName(name));
                 if (open.textContent !== name) open.title = name;
                 // The table goes away, so focus moves to the domain's pill.
                 open.addEventListener('click', () => {
@@ -1913,13 +1913,13 @@
 
         // Shows the left fade once scrolled away from the start and the right one until scrolled to the end.
         function updateScrollFades(card) {
-            const frame = card.querySelector('.whois-compare-frame');
+            const frame = card.querySelector('.domain-compare-frame');
             const scroller = frame.querySelector('.scroll-x');
             const hidden = scroller.scrollWidth - scroller.clientWidth;
-            const labelsEnd = frame.querySelector('.whois-compare-corner').getBoundingClientRect().right - frame.getBoundingClientRect().left;
-            frame.style.setProperty('--whois-fade-start', labelsEnd + 'px');
-            frame.classList.toggle('whois-fade-left', scroller.scrollLeft > 1);
-            frame.classList.toggle('whois-fade-right', scroller.scrollLeft < hidden - 1);
+            const labelsEnd = frame.querySelector('.domain-compare-corner').getBoundingClientRect().right - frame.getBoundingClientRect().left;
+            frame.style.setProperty('--domain-fade-start', labelsEnd + 'px');
+            frame.classList.toggle('domain-fade-left', scroller.scrollLeft > 1);
+            frame.classList.toggle('domain-fade-right', scroller.scrollLeft < hidden - 1);
         }
 
         // Marks each heading whose registrar record failed with a Partial badge, and says so in its button's name.
@@ -1945,7 +1945,7 @@
         // facts shows its message once, in a cell spanning every row.
         function renderCompare() {
             const names = state.tabs.map(tab => tab.name);
-            let card = els.result.querySelector('.whois-compare');
+            let card = els.result.querySelector('.domain-compare');
             if (!card || card.dataset.names !== names.join(',')) {
                 els.result.textContent = '';
                 card = compareCard(names);
@@ -1967,7 +1967,7 @@
                     if (!summary) {
                         if (i > 0) return;
                         const tab = state.tabs[column];
-                        const message = textElement('td', 'whois-compare-message', cells[0]);
+                        const message = textElement('td', 'domain-compare-message', cells[0]);
                         message.dataset.name = tab.name;
                         message.rowSpan = COMPARE_LABELS.length;
                         if (tab.status === 'done' && tab.result.state === 'error' && tab.result.retryable !== false) {
@@ -1978,8 +1978,8 @@
                         return;
                     }
                     // An empty fact shows a muted dash; Copy table keeps it empty.
-                    const cell = textElement('td', cells[i] ? '' : 'whois-compare-empty', cells[i] || '—');
-                    if (WRAPPING_LABELS.includes(label)) cell.classList.add('whois-compare-wraps');
+                    const cell = textElement('td', cells[i] ? '' : 'domain-compare-empty', cells[i] || '—');
+                    if (WRAPPING_LABELS.includes(label)) cell.classList.add('domain-compare-wraps');
                     const badge = label === 'Expires' && expiryBadge(summary);
                     if (badge) cell.appendChild(badge);
                     row.appendChild(cell);
@@ -2004,7 +2004,7 @@
         }
 
         function tabButtons() {
-            return Array.from(els.tabs.querySelectorAll('.whois-tab .chip'));
+            return Array.from(els.tabs.querySelectorAll('.domain-tab .chip'));
         }
 
         // Focuses the tab at `index`, or the last one when fewer are left; the input when none are.
@@ -2016,10 +2016,10 @@
 
         function renderTabs() {
             // Rebuilding the row would drop keyboard focus, so note which domain and which of its buttons had it.
-            const wrappers = Array.from(els.tabs.querySelectorAll('.whois-tab'));
+            const wrappers = Array.from(els.tabs.querySelectorAll('.domain-tab'));
             const focusIndex = wrappers.findIndex(wrapper => wrapper.contains(document.activeElement));
             const focusName = focusIndex >= 0 ? wrappers[focusIndex].dataset.name : null;
-            const focusClose = focusIndex >= 0 && document.activeElement.classList.contains('whois-tab-close');
+            const focusClose = focusIndex >= 0 && document.activeElement.classList.contains('domain-tab-close');
 
             // The Compare button stays in place at the end of the row; only the domain pills are rebuilt.
             wrappers.forEach(wrapper => wrapper.remove());
@@ -2031,12 +2031,12 @@
                 const selected = state.view === 'single' && tab.name === state.active;
                 const look = tabState(tab);
                 const wrapper = document.createElement('div');
-                wrapper.className = 'whois-tab whois-tab-' + look + (selected ? ' whois-tab-selected' : '');
+                wrapper.className = 'domain-tab domain-tab-' + look + (selected ? ' domain-tab-selected' : '');
                 wrapper.dataset.name = tab.name;
 
                 const readable = readableName(tab.name);
                 const button = textElement('button', 'chip', readable);
-                const marker = textElement('span', 'whois-tab-marker', TAB_STATES[look].marker);
+                const marker = textElement('span', 'domain-tab-marker', TAB_STATES[look].marker);
                 marker.setAttribute('aria-hidden', 'true');
                 button.appendChild(marker);
                 button.setAttribute('aria-pressed', String(selected));
@@ -2048,7 +2048,7 @@
                 if (title) button.title = title;
                 button.addEventListener('click', () => selectTab(tab.name));
 
-                const close = textElement('button', 'whois-tab-close', '×');
+                const close = textElement('button', 'domain-tab-close', '×');
                 close.setAttribute('aria-label', 'Close ' + readable);
                 close.addEventListener('click', event => {
                     // The second click of a double click would land on the next tab's ×, which slides under the pointer.
@@ -2061,7 +2061,7 @@
                 els.tabs.insertBefore(wrapper, els.compare);
             });
 
-            const rebuilt = Array.from(els.tabs.querySelectorAll('.whois-tab'));
+            const rebuilt = Array.from(els.tabs.querySelectorAll('.domain-tab'));
             if (focusIndex >= 0 && rebuilt.length) {
                 // The same domain if it is still open, otherwise whichever tab now sits in its place.
                 const wrapper = rebuilt.find(w => w.dataset.name === focusName) || rebuilt[Math.min(focusIndex, rebuilt.length - 1)];
@@ -2115,7 +2115,7 @@
         }
 
         function compareHeading(name) {
-            return Array.from(els.result.querySelectorAll('.whois-compare thead th[scope="col"]')).find(th => th.dataset.name === name) || null;
+            return Array.from(els.result.querySelectorAll('.domain-compare thead th[scope="col"]')).find(th => th.dataset.name === name) || null;
         }
 
         // The column added while comparing. It is scrolled into view when it is added and again when its lookup
@@ -2129,7 +2129,7 @@
             const heading = compareHeading(name);
             if (!heading) return;
             const scroller = heading.closest('.scroll-x');
-            const labelsEnd = scroller.querySelector('.whois-compare-corner').getBoundingClientRect().right;
+            const labelsEnd = scroller.querySelector('.domain-compare-corner').getBoundingClientRect().right;
             const areaRight = scroller.getBoundingClientRect().right;
             const box = heading.getBoundingClientRect();
             let shift = 0;
@@ -2359,7 +2359,7 @@
             els.compare.addEventListener('click', toggleCompare);
             els.tabs.addEventListener('keydown', moveTabFocus);
             window.addEventListener('resize', () => {
-                const card = els.result.querySelector('.whois-compare');
+                const card = els.result.querySelector('.domain-compare');
                 if (card) updateScrollFades(card);
             });
             els.domain.addEventListener('keydown', event => {
