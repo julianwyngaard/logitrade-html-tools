@@ -956,7 +956,7 @@
             return suffixLength < labels.length ? labels.slice(-suffixLength - 1).join('.') : null;
         }
 
-        // The real list has about 7,000 ICANN rules; far fewer means a stored copy is not the list.
+        // The real list has about 7,000 ICANN rules; far fewer means a copy is not the list.
         const MIN_SUFFIX_RULES = 1000;
 
         function isRuleList(value) {
@@ -966,15 +966,16 @@
         async function downloadSuffixRules() {
             const response = await fetchText(SUFFIXES_URL);
             const rules = parseSuffixRules(response.body);
-            if (!rules.length) throw new Error('Suffix list unreadable (' + response.status + ')');
+            if (!isRuleList(rules)) throw new Error('Suffix list unreadable (' + response.status + ')');
             return rules;
         }
 
         // The download of the list in flight, shared by lookups that start together.
         let suffixRequest = null;
-        // Set when a download fails, so the page stops asking publicsuffix.org until it is reloaded: later
-        // lookups answer at once, and a name cannot switch between the two lookup paths mid-session.
+        // Set when a download fails, so the page stops asking publicsuffix.org and later lookups answer at
+        // once. Cleared when the browser comes back online, since being offline is the usual cause.
         let suffixDownloadFailed = false;
+        window.addEventListener('online', () => { suffixDownloadFailed = false; });
 
         function downloadAndStoreSuffixRules() {
             if (!suffixRequest) {
